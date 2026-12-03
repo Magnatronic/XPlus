@@ -580,6 +580,12 @@ def run(context):
             if stopped:
                 break
         took = time.time() - started
+        for comp in design.allComponents:  # hide the sketches (the loft ones stay showing otherwise)
+            for sk in comp.sketches:
+                try:
+                    sk.isVisible = False
+                except Exception:
+                    pass
         progress.hide()
         if log:
             log.write(f"done in {took:.0f} s\n")
