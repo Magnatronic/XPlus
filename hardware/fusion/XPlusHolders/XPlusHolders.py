@@ -13,6 +13,9 @@ Holders (print in PLA or PETG, 0.2 mm layers, no supports; the grips stand uprig
   Remote         held like a remote: the StickS3 and the Key (or Joystick2) end to end
   Key base       Unit Key on the desk as a switch; strap slots to fix it to a chair arm or table
   Big cap        a 30 mm cap for the Unit Key (standard cross stem); print it top face down
+  Buff clip      StickS3 clipped onto a Buff (or any fabric headband, hat or collar): a springy tongue
+                 underneath with a ridge that pinches the fabric. Print it standing on one end, so
+                 the tongue bends along its layers and doesn't snap
 
 Holding the StickS3 securely: its magnetic back on one or two discs (magD x magT; magPitch > 0 makes
 two pockets that far apart), corner posts with small snap lips over its top edges (snap; 0 = none),
@@ -98,6 +101,13 @@ PARAMS = [
     ("keyBaseW", "64 mm", "desk base width"),
     ("keyBaseT", "mountDepth + 2 mm", "desk base thickness"),
     ("footD", "10.5 mm", "rubber foot recess diameter"),
+    # buff clip
+    ("clipT", "2.2 mm", "buff clip tongue thickness (thinner = springier)"),
+    ("clipGap", "1.6 mm", "gap between the tongue and the plate, for the fabric"),
+    ("clipBump", "1.2 mm", "ridge near the tongue's tip; it pinches the fabric (gap left = clipGap - clipBump)"),
+    ("clipL", "34 mm", "tongue width along the band"),
+    ("clipSpine", "3 mm", "the clip's closed edge"),
+    ("buffFloor", "magT + 1.2 mm", "plate thickness under the StickS3"),
     # big cap
     ("capD", "30 mm", "cap diameter"),
     ("capTop", "3 mm", "cap thickness"),
@@ -514,6 +524,24 @@ def big_cap(comp):
     ], CUT)
 
 
+def buff_clip(comp):
+    """The StickS3 tray with a clip under it, like a pen clip: the closed edge (spine) along one long
+    side, the tongue under the plate, open along the other side. Slide it down over the Buff's top edge
+    so the StickS3 lies along the band, screen out."""
+    body = box(comp, "trayL", "trayW", "buffFloor", r="edgeR")
+    joins, cuts = stick_flat(comp, "0 mm", "buffFloor")
+    low = "-(clipGap + clipT)"
+    joins += [
+        box(comp, "clipL", "clipSpine", "clipGap + clipT + 0.5 mm", low, y="trayW / 2 - clipSpine / 2"),
+        box(comp, "clipL", "trayW", "clipT", low, r="edgeR"),
+    ]
+    ridge = side_cyl(comp, "2 * clipBump", "clipL", "x")
+    move(comp, ridge, "0 mm", "-(trayW / 2 - clipBump - 2 mm)", "-clipGap")
+    joins.append(ridge)
+    combine(comp, body, joins, JOIN)
+    combine(comp, body, cuts, CUT)
+
+
 def run(context):
     global design, progress, log, part, started, count
     warnings.clear()
@@ -526,6 +554,7 @@ def run(context):
             ("Remote", remote),
             ("Key base", key_base),
             ("Big cap", big_cap),
+            ("Buff clip", buff_clip),
         ]
         menu = "\n".join(f"{i + 1}  {n}" for i, (n, _) in enumerate(steps))
         r = ui.inputBox("Which holders? all, or numbers such as 1 3 5\n\n" + menu, "XPlus holders", "all")
