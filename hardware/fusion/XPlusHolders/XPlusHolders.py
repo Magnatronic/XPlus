@@ -8,6 +8,7 @@ Holders (print in PLA or PETG, 0.2 mm layers, no supports):
   Strap plate    StickS3 on a wrist, arm or leg; a 25 mm hook-and-loop strap goes under it
   Head plate     StickS3 on a 40 mm elastic headband
   Grip           a handle: Joystick2 or Unit Key on top for the thumb, the StickS3 on its back
+                 (two versions: the unit across the handle, or in line with the StickS3's screen)
   Remote         held like a remote: the StickS3 and the Key (or Joystick2) end to end, thumb on the unit
   Key base       Unit Key on the desk as a switch
   Big cap        a 30 mm cap for the Unit Key (standard cross stem); print it top face down
@@ -54,6 +55,8 @@ PARAMS = [
     ("gripH", "95 mm", "handle height"),
     ("gripStickZ", "12 mm", "StickS3 tray's lower end, up the back"),
     ("gripBack", "gripD / 2 + 1 mm", "StickS3 pad's flat face, behind the handle's axis"),
+    ("groveW", "6 mm", "cable groove width (a Grove cable is a flat 4-wire ribbon)"),
+    ("groveD", "4 mm", "cable groove depth into the handle's side"),
     ("fingerR", "8 mm", "finger groove radius"),
     ("fingerZ", "22 mm", "lowest finger groove"),
     ("fingerPitch", "20 mm", "finger groove spacing"),
@@ -211,14 +214,19 @@ def plate(comp, slotW, slotT, side, under):
     combine(comp, body, cuts, CUT)
 
 
-def grip(comp):
+def grip(comp, along="x"):
+    """along "x": the unit lies across the handle, its cable down a groove in the side.
+    along "y": the unit lines up with the StickS3's screen, its cable end towards the StickS3."""
     body = cyl(comp, "gripD", "gripH")
     # neck and unit tray on top
-    combine(comp, body, [box(comp, "topL", "topW", "16 mm + unitLip", "gripH - 12 mm")], JOIN)
-    combine(comp, body, [
-        box(comp, "unitL + 2 * fit", "unitW + 2 * fit", "unitLip + 1 mm", "gripH + 4 mm"),
-        box(comp, "2 * wall + 2 mm", "unitW + 2 * fit - 6 mm", "unitLip + 1 mm", "gripH + 4 mm", x="topL / 2"),
-    ], CUT)
+    tx, ty = ("topL", "topW") if along == "x" else ("topW", "topL")
+    ix, iy = ("unitL + 2 * fit", "unitW + 2 * fit") if along == "x" else ("unitW + 2 * fit", "unitL + 2 * fit")
+    combine(comp, body, [box(comp, tx, ty, "16 mm + unitLip", "gripH - 12 mm")], JOIN)
+    if along == "x":
+        cable = box(comp, "2 * wall + 2 mm", "unitW + 2 * fit - 6 mm", "unitLip + 1 mm", "gripH + 4 mm", x="topL / 2")
+    else:
+        cable = box(comp, "unitW + 2 * fit - 6 mm", "2 * wall + 2 mm", "unitLip + 1 mm", "gripH + 4 mm", y="-topL / 2")
+    combine(comp, body, [box(comp, ix, iy, "unitLip + 1 mm", "gripH + 4 mm"), cable], CUT)
     # StickS3 on the back (-Y): a pad as wide as its tray, from the handle's middle to a flat face
     # `gripBack` behind the axis, then lips `lip` out from that face (screen outwards, ends open)
     combine(comp, body, [
@@ -233,14 +241,14 @@ def grip(comp):
     # magnet pocket in the pad's face: a cylinder along Y centred on the face, so magT deep
     mag = side_cyl(comp, "magD", "2 * magT", "y")
     move(comp, mag, "0 mm", "-gripBack", "gripStickZ + trayL / 2")
-    # cable groove down the side from the unit, and finger grooves on the front
-    groove = box(comp, "6 mm", "6 mm", "gripH", "gripH / 3", x="gripD / 2 - 1 mm")
-    fingers = []
+    # finger grooves on the front, and (across) a cable groove down the side, open to the outside
+    # so the cable lays in from the side (the plugs needn't pass through it)
+    fingers = [] if along == "y" else [box(comp, "groveD * 2", "groveW", "gripH", "gripH / 3", x="gripD / 2")]
     for i in range(3):
         f = side_cyl(comp, "2 * fingerR", "gripD + 4 mm", "x")
         move(comp, f, "0 mm", "gripD / 2 + fingerR - 2 mm", f"fingerZ + {i} * fingerPitch")
         fingers.append(f)
-    combine(comp, body, [mag, groove] + fingers, CUT)
+    combine(comp, body, [mag] + fingers, CUT)
 
 
 def remote(comp):
@@ -295,6 +303,7 @@ def run(context):
             ("Strap plate", lambda c: plate(c, "strapW", "strapT", "strapSide", "strapUnder")),
             ("Head plate", lambda c: plate(c, "headW", "headT", "headSide", "headUnder")),
             ("Grip", grip),
+            ("Grip, unit in line", lambda c: grip(c, "y")),
             ("Remote", remote),
             ("Key base", key_base),
             ("Big cap", big_cap),
