@@ -8,7 +8,8 @@ Holders (print in PLA or PETG, 0.2 mm layers, no supports):
   Strap plate    StickS3 on a wrist, arm or leg; a 25 mm hook-and-loop strap goes under it
   Head plate     StickS3 on a 40 mm elastic headband
   Grip           a handle: Joystick2 or Unit Key on top for the thumb, the StickS3 on its back
-                 (two versions: the unit across the handle, or in line with the StickS3's screen)
+                 (two versions: the unit on top across the handle, or "in line": on the back face
+                 above the StickS3, facing the same way as its screen, for the thumb)
   Remote         held like a remote: the StickS3 and the Key (or Joystick2) end to end, thumb on the unit
   Key base       Unit Key on the desk as a switch
   Big cap        a 30 mm cap for the Unit Key (standard cross stem); print it top face down
@@ -55,6 +56,7 @@ PARAMS = [
     ("gripH", "95 mm", "handle height"),
     ("gripStickZ", "12 mm", "StickS3 tray's lower end, up the back"),
     ("gripBack", "gripD / 2 + 1 mm", "StickS3 pad's flat face, behind the handle's axis"),
+    ("unitGap", "15 mm", "in-line grip: room between the StickS3 and the unit for the Grove plugs and the cable bend"),
     ("groveW", "6 mm", "cable groove width (a Grove cable is a flat 4-wire ribbon)"),
     ("groveD", "4 mm", "cable groove depth into the handle's side"),
     ("fingerR", "8 mm", "finger groove radius"),
@@ -215,18 +217,28 @@ def plate(comp, slotW, slotT, side, under):
 
 
 def grip(comp, along="x"):
-    """along "x": the unit lies across the handle, its cable down a groove in the side.
-    along "y": the unit lines up with the StickS3's screen, its cable end towards the StickS3."""
-    body = cyl(comp, "gripD", "gripH")
-    # neck and unit tray on top
-    tx, ty = ("topL", "topW") if along == "x" else ("topW", "topL")
-    ix, iy = ("unitL + 2 * fit", "unitW + 2 * fit") if along == "x" else ("unitW + 2 * fit", "unitL + 2 * fit")
-    combine(comp, body, [box(comp, tx, ty, "16 mm + unitLip", "gripH - 12 mm")], JOIN)
-    if along == "x":
-        cable = box(comp, "2 * wall + 2 mm", "unitW + 2 * fit - 6 mm", "unitLip + 1 mm", "gripH + 4 mm", x="topL / 2")
-    else:
-        cable = box(comp, "unitW + 2 * fit - 6 mm", "2 * wall + 2 mm", "unitLip + 1 mm", "gripH + 4 mm", y="-topL / 2")
-    combine(comp, body, [box(comp, ix, iy, "unitLip + 1 mm", "gripH + 4 mm"), cable], CUT)
+    """along "x": the unit on top of the handle, across it; its cable down a groove in the side.
+    along "y" (in line): the unit on the back face with the StickS3, above it and facing the same way
+    as the screen (thumb on it); their open ends face each other for a short cable."""
+    unitZ = "gripStickZ + trayL + unitGap"  # in line: the unit tray's lower end
+    height = "gripH" if along == "x" else f"{unitZ} + topL"
+    body = cyl(comp, "gripD", height)
+    if along == "x":  # neck and unit tray on top
+        combine(comp, body, [box(comp, "topL", "topW", "16 mm + unitLip", "gripH - 12 mm")], JOIN)
+        combine(comp, body, [
+            box(comp, "unitL + 2 * fit", "unitW + 2 * fit", "unitLip + 1 mm", "gripH + 4 mm"),
+            box(comp, "2 * wall + 2 mm", "unitW + 2 * fit - 6 mm", "unitLip + 1 mm", "gripH + 4 mm", x="topL / 2"),
+        ], CUT)
+    else:  # unit tray on the back face, above the StickS3, lips unitLip out from the face
+        combine(comp, body, [
+            box(comp, "topW", "gripBack", "topL", unitZ, y="-gripBack / 2"),
+            box(comp, "topW", "unitLip + 1 mm", "topL", unitZ, y="-(gripBack + unitLip / 2 - 0.5 mm)"),
+        ], JOIN)
+        uout = "-(gripBack + unitLip / 2 + 0.5 mm)"
+        combine(comp, body, [
+            box(comp, "unitW + 2 * fit", "unitLip + 1 mm", "unitL + 2 * fit", f"{unitZ} + wall", y=uout),
+            box(comp, "unitW + 2 * fit - 6 mm", "unitLip + 1 mm", "2 * wall + 2 mm", f"{unitZ} - 1 mm", y=uout),
+        ], CUT)
     # StickS3 on the back (-Y): a pad as wide as its tray, from the handle's middle to a flat face
     # `gripBack` behind the axis, then lips `lip` out from that face (screen outwards, ends open)
     combine(comp, body, [
