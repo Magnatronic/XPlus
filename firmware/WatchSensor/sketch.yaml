@@ -1,0 +1,3 @@
+# Waveshare ESP32-S3-Touch-AMOLED-2.06, built as an ESP32S3 Dev Module with Waveshare's own
+# settings (16MB flash, OPI PSRAM). The core's own board entry says 32MB flash, which this one isn't.
+default_fqbn: esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc,FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi

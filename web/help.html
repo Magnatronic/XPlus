@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XPlus Help</title>
+<style>
+  :root { --bg: #0d1017; --panel: #161b25; --panel2: #1d2430; --line: #2b3444; --text: #f4f6fb; --dim: #9aa4b6;
+    --accent: #2fd3ff; --good: #3ddc84; --warn: #ffb020; --bad: #ff4d5e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; gap: 4px 18px; align-items: center; flex-wrap: wrap; padding: 6px 16px; background: var(--panel);
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+  .brand { font-weight: 800; font-size: 18px; letter-spacing: .5px; } .brand span { color: var(--accent); }
+  nav { display: flex; gap: 2px; flex-wrap: wrap; }
+  nav a { border-bottom: 3px solid transparent; padding: 6px 10px; color: var(--dim); font-size: 16px; text-decoration: none; }
+  nav a.on { color: var(--text); border-bottom-color: var(--accent); }
+  .link { font: inherit; font-size: 14px; color: var(--dim); background: none; border: 0; cursor: pointer; padding: 4px; }
+  #openAll { margin-left: auto; }
+  main { max-width: 820px; margin: 0 auto; padding: 8px 16px 40px; }
+  p, li { color: #dfe5ef; }
+  main a { color: var(--accent); }
+  .flow { color: var(--dim); margin: 4px 0 8px; font-size: 16px; } .flow b { color: var(--text); font-weight: 600; }
+  details { border-bottom: 1px solid var(--line); }
+  details > summary { cursor: pointer; padding: 12px 2px; font-size: 20px; font-weight: 700; list-style: none; display: flex; align-items: center; gap: 10px; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: "+"; width: 18px; color: var(--accent); flex: none; }
+  details[open] > summary::before { content: "\2212"; }
+  details > .body { padding: 0 2px 12px 28px; }
+  details details { border-bottom: 0; }
+  details details > summary { font-size: 17px; padding: 6px 0; }
+  details details > .body { padding: 0 0 6px 28px; }
+  summary .sub { font-size: 15px; font-weight: 400; color: var(--dim); }
+  summary:focus-visible, a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  table { border-collapse: collapse; width: 100%; margin: 4px 0 10px; font-size: 16px; }
+  th, td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  td:first-child { width: 45%; }
+  .fix th { color: var(--accent); padding-top: 12px; }
+  kbd { display: inline-block; min-width: 26px; text-align: center; padding: 0 7px; border: 1px solid var(--line); border-bottom-width: 3px;
+    border-radius: 6px; background: var(--panel); font: 600 15px system-ui; }
+  .pill { display: inline-block; padding: 0 10px; border-radius: 999px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .g { background: #123d27; color: var(--good); } .a { background: #3d2c0a; color: var(--warn); } .r { background: #3d1219; color: var(--bad); } .b { background: #10304d; color: var(--accent); }
+  ol, ul { padding-left: 22px; margin: 4px 0; } li { margin: 3px 0; }
+  .during { color: var(--dim); font-size: 16px; margin: 6px 0 0; }
+  .card { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+  .card h3 { margin: 4px 0 2px; font-size: 16px; color: var(--dim); font-weight: 600; }
+  .card table { font-size: 15px; margin: 0; } .card td { padding: 4px 4px; } .card td:first-child { width: 38%; white-space: nowrap; }
+  @media (max-width: 600px) { .card { grid-template-columns: 1fr; } td:first-child { width: auto; } }
+  @media print {
+    header, .link { display: none; } html, body { background: #fff; color: #000; } p, li { color: #000; }
+    details { border-color: #bbb; } details > summary::before { display: none; } th, td { border-color: #ccc; }
+    kbd { background: #fff; border-color: #888; }
+    body.cardOnly main > *:not(#keys) { display: none; } body.cardOnly #keys { border: 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">X<span>Plus</span> steering</div>
+  <nav>
+    <a href="index.html#play">Play</a>
+    <a href="index.html#check">Check steering</a>
+    <a href="index.html#results">Results</a>
+    <a href="help.html" class="on" aria-current="page">Help</a>
+  </nav>
+  <button id="openAll" class="link">Open all</button>
+</header>
+<main>
+  <p class="flow"><b>Watch</b> &rarr; radio &rarr; <b>Cardputer</b> &rarr; USB &rarr; <b>Adaptive Controller</b> &rarr; <b>Xbox</b></p>
+
+  <details open id="start">
+    <summary>Start a session</summary>
+    <div class="body">
+      <ol>
+        <li>Charge the watch and the Cardputer.</li>
+        <li>Plug the Cardputer into the back of the Adaptive Controller. Switch both on.</li>
+        <li>Wait for <span class="pill g">Live</span> on the Cardputer and <span class="pill g">Connected</span> on the watch.</li>
+        <li>Put the watch on. If it's somewhere new: <b>Settings &rarr; Worn on</b>.</li>
+        <li>Tap <b>Calibrate</b>: keep still, then move left, then right, each only as far as is comfortable.</li>
+        <li>In the game: turn on steering assist and pick an easy track.</li>
+      </ol>
+      <p class="during"><kbd>Space</kbd> on the Cardputer pauses. Rest every 5 to 10 minutes.</p>
+    </div>
+  </details>
+
+  <details open id="fix">
+    <summary>Something's wrong</summary>
+    <div class="body">
+      <table class="fix">
+        <tr><th colspan="2">Steering</th></tr>
+        <tr><td>Too sensitive, overshoots</td><td><kbd>-</kbd> on the Cardputer</td></tr>
+        <tr><td>Not enough, can't reach full steering</td><td><kbd>=</kbd> on the Cardputer</td></tr>
+        <tr><td>Has to stretch or strain</td><td>Calibrate again with a smaller movement</td></tr>
+        <tr><td>Creeps one way when resting</td><td>Tap <b>Centre</b> on the watch</td></tr>
+        <tr><td>Twitches when still</td><td>Watch <b>Settings &rarr; Steadiness</b> up one step</td></tr>
+        <tr><td>Won't go straight</td><td>Watch <b>Settings &rarr; Dead zone</b> up one step</td></tr>
+        <tr><td>Left and right swapped</td><td><kbd>I</kbd> on the Cardputer</td></tr>
+        <tr><td>Watch says <span class="pill a">Worn differently</span></td><td>Calibrate (or <b>Centre</b> if it feels fine)</td></tr>
+        <tr><th colspan="2">Connection</th></tr>
+        <tr><td>Watch says <span class="pill a">No receiver</span></td><td>Switch the Cardputer on, bring it closer</td></tr>
+        <tr><td>Cardputer says <span class="pill a">No sensor</span></td><td>Wake the watch, bring it closer, calibrate</td></tr>
+        <tr><td>Either says <span class="pill b">Pair</span> / <span class="pill a">Not paired</span></td><td>See <a href="#once">Set-up &rarr; Pairing</a></td></tr>
+        <tr><td>Steering on the Cardputer, not in the game</td><td><kbd>O</kbd> until it says Stick; <kbd>T</kbd> tests without the watch</td></tr>
+        <tr><td>Cardputer keeps restarting</td><td>See <a href="#once">Set-up &rarr; Power</a></td></tr>
+        <tr><td>Watch screen locked or dim</td><td>Hold the lock 1 s; a touch brightens it</td></tr>
+        <tr><th colspan="2">PC mouse</th></tr>
+        <tr><td>Pointer too fast or slow</td><td><kbd>-</kbd> <kbd>=</kbd> on the Cardputer</td></tr>
+        <tr><td>Up/down harder than left/right</td><td><kbd>U</kbd> faster up/down, <kbd>J</kbd> slower</td></tr>
+        <tr><td>Pointer won't stay put while resting</td><td>Hold the watch button 2 s to pause it; again to go</td></tr>
+        <tr><td>Pointer moves unevenly</td><td>See <a href="#once">Set-up &rarr; Each PC</a></td></tr>
+      </table>
+    </div>
+  </details>
+
+  <details id="keys">
+    <summary>Key card <span class="sub">all buttons and keys</span></summary>
+    <div class="body">
+      <div class="card">
+        <div>
+          <h3>Watch</h3>
+          <table>
+            <tr><td><b>Calibrate</b></td><td>Learn the movement</td></tr>
+            <tr><td><b>Centre</b></td><td>Here is the middle</td></tr>
+            <tr><td><b>Pause / Go</b></td><td>Steering to the middle</td></tr>
+            <tr><td><b>Settings</b></td><td>2 pages, &lt; &gt; to move</td></tr>
+            <tr><td>Side button</td><td>Press: pause / go</td></tr>
+            <tr><td></td><td>Hold 2 s: calibrate</td></tr>
+            <tr><td></td><td>Hold 6 s: pair</td></tr>
+            <tr><td>Lock</td><td>Hold 1 s to unlock</td></tr>
+          </table>
+        </div>
+        <div>
+          <h3>Cardputer (<kbd>H</kbd> shows these)</h3>
+          <table>
+            <tr><td><kbd>Space</kbd></td><td>Pause / go</td></tr>
+            <tr><td><kbd>-</kbd> <kbd>=</kbd></td><td>Less / more sensitive</td></tr>
+            <tr><td><kbd>I</kbd></td><td>Swap left and right</td></tr>
+            <tr><td><kbd>S</kbd></td><td>Left / right only, or 4 ways</td></tr>
+            <tr><td><kbd>O</kbd></td><td>Stick / d-pad / both</td></tr>
+            <tr><td><kbd>T</kbd></td><td>Test sweep</td></tr>
+            <tr><td><kbd>Enter</kbd></td><td>Settings: <kbd>;</kbd><kbd>.</kbd> choose, <kbd>,</kbd><kbd>/</kbd> change</td></tr>
+            <tr><td><kbd>P</kbd></td><td>Pair</td></tr>
+            <tr><td><kbd>R</kbd></td><td>Turn the screen</td></tr>
+            <tr><td><kbd>M</kbd> <kbd>M</kbd></td><td>Xbox / PC mouse</td></tr>
+            <tr><td colspan="2" style="color:var(--dim)">PC mouse only</td></tr>
+            <tr><td><kbd>J</kbd> <kbd>U</kbd></td><td>Up/down slower / faster</td></tr>
+            <tr><td><kbd>F</kbd></td><td>Follow / Joystick</td></tr>
+            <tr><td><kbd>D</kbd></td><td>Dwell click time</td></tr>
+          </table>
+        </div>
+      </div>
+      <button id="printCard" class="link">Print the key card</button>
+    </div>
+  </details>
+
+  <details id="more">
+    <summary>More detail</summary>
+    <div class="body">
+      <details>
+        <summary>Calibrating</summary>
+        <div class="body">
+          <p>Keep still 2 s (the middle), then left and back, right and back; with 4 directions also up and down.
+            Any movement works (tipping, twisting, pointing), even a different one each way. Use a comfortable movement, not the furthest possible.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Watch settings</summary>
+        <div class="body">
+          <p>Change one thing at a time and try it.</p>
+          <table>
+            <tr><td><b>Worn on</b></td><td>Wrist, head, leg, body or hand: sets starting values for the rest</td></tr>
+            <tr><td><b>Directions</b></td><td>Left / right, or 4 (adds up and down). Calibrate after changing.</td></tr>
+            <tr><td><b>Steadiness</b></td><td>Smooths wobbles. Higher = steadier but slower.</td></tr>
+            <tr><td><b>Dead zone</b></td><td>A middle area that does nothing</td></tr>
+            <tr><td><b>Response</b></td><td>Soft = finer near the middle; Straight = stronger small turns</td></tr>
+            <tr><td><b>Full steering at</b></td><td>Small move = easier to reach full; Big move = less sensitive</td></tr>
+            <tr><td><b>Screen button</b></td><td>Which gamepad button the screen presses (held in hand)</td></tr>
+          </table>
+        </div>
+      </details>
+      <details>
+        <summary>Holding the watch in the hand</summary>
+        <div class="body">
+          <p><b>Worn on: Held in hand</b>. Point it to steer. The lower half of the screen is a gamepad button; set what it does in the Xbox Accessories app.
+            Tap the top of the screen for the normal buttons.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Screen messages</summary>
+        <div class="body">
+          <table>
+            <tr><td><span class="pill g">Connected</span> <span class="pill g">Live</span></td><td>Working</td></tr>
+            <tr><td><span class="pill a">No receiver</span> <span class="pill a">No sensor</span></td><td>The other one is off or too far</td></tr>
+            <tr><td><span class="pill b">Pairing...</span> <span class="pill b">Pair a sensor</span></td><td>Waiting to pair</td></tr>
+            <tr><td><span class="pill r">PAUSED</span></td><td><kbd>Space</kbd> to go</td></tr>
+          </table>
+          <p>If the watch stops, the steering returns to the middle within half a second.</p>
+        </div>
+      </details>
+      <details>
+        <summary>PC mouse mode</summary>
+        <div class="body">
+          <p>For a PC or laptop, not the Xbox. <kbd>M</kbd> twice on the Cardputer switches (it restarts). Up and down need the watch on <b>4 directions</b>.</p>
+          <ul>
+            <li><b>Joystick</b>: lean away from the middle and the pointer keeps going. <b>Follow</b> (<kbd>F</kbd>): it moves as you move.</li>
+            <li><b>Click</b>: a short press of the watch's screen button (Button 1 left, 2 right).</li>
+            <li><b>Hold 2 s</b>: pause the pointer; again to go. <b>Hold and move</b>: line up again without clicking.</li>
+            <li><b>Dwell</b> (<kbd>D</kbd>): keep still and it clicks.</li>
+          </ul>
+          <p><kbd>Enter</kbd> on the Cardputer for every setting (defaults in bold):</p>
+          <table>
+            <tr><td><b>Speed L / R</b>, <b>up / dn</b></td><td>25% to 300% (<b>100%</b>)</td></tr>
+            <tr><td><b>Directions</b></td><td><b>Any</b>, or 4 only</td></tr>
+            <tr><td><b>Dwell click</b>, <b>area</b></td><td><b>Off</b> to 3 s; drift allowed (<b>Medium</b>)</td></tr>
+            <tr><td><b>Hold to pause</b></td><td>Off (holding drags), 1, <b>2</b>, 3 s</td></tr>
+            <tr><td><b>Clutch</b></td><td>How far a held move counts as lining up (<b>Medium</b>)</td></tr>
+            <tr><td><b>Freeze on click</b></td><td>Still a moment on pressing (<b>0.3 s</b>)</td></tr>
+            <tr><td><b>Double-click</b></td><td>Still after a click, for a second one (<b>Off</b>)</td></tr>
+          </table>
+        </div>
+      </details>
+      <details>
+        <summary>The practice page</summary>
+        <div class="body">
+          <table>
+            <tr><td><b>Kart Road</b></td><td>Following a road, left / right</td></tr>
+            <tr><td><b>Bat and Bricks</b></td><td>Getting to the right place in time</td></tr>
+            <tr><td><b>Fruit Catch</b></td><td>One push, relax, push again</td></tr>
+            <tr><td><b>Target Practice</b></td><td>Holding a chosen amount of steering</td></tr>
+            <tr><td><b>Maze</b></td><td>4 directions, one step at a time</td></tr>
+            <tr><td><b>Menu Trainer</b></td><td>Moving round a menu and choosing</td></tr>
+            <tr><td><b>Bubble Pop</b></td><td>Pointing and clicking</td></tr>
+          </table>
+          <p>4-direction games need the watch on <b>4 directions</b> and the Cardputer on 4 ways (<kbd>S</kbd>).
+            <b>Like a car</b> steering keeps turning while held; <b>Easy</b> goes where you point.
+            Results stay on the laptop: <b>Download results</b> saves a spreadsheet.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Comfort</summary>
+        <div class="body">
+          <p>Tiredness makes a good movement look unreliable: if steering gets worse, stop and try another day before changing settings.
+            If an eye-gaze device is used in the same session, check the position still suits it.</p>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details id="once">
+    <summary>Set-up <span class="sub">once, or when something changes</span></summary>
+    <div class="body">
+      <details>
+        <summary>Pairing</summary>
+        <div class="body">
+          <p><kbd>P</kbd> on the Cardputer, then on the watch <b>Settings</b>, page 2, <b>Pair</b>. It's remembered.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Power</summary>
+        <div class="body">
+          <p>Charge the Cardputer fully before a session. If it keeps restarting in the Adaptive Controller, plug the controller into its own
+            power supply (the round plug), or power the Cardputer from a charger with a USB Y cable.</p>
+        </div>
+      </details>
+      <details>
+        <summary>The practice page on a laptop</summary>
+        <div class="body">
+          <p>Plug the Cardputer into the laptop, open the page in Chrome or Edge and press a key on the Cardputer. The top right turns green.
+            If steering doesn't show: <b>Check steering &rarr; Setup details</b>.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Each PC (mouse mode)</summary>
+        <div class="body">
+          <p>Turn off Windows' pointer speed-up: Settings &rarr; Bluetooth &amp; devices &rarr; Mouse &rarr; Additional mouse settings &rarr;
+            Pointer Options &rarr; untick <b>Enhance pointer precision</b>.</p>
+        </div>
+      </details>
+      <details>
+        <summary>In the Xbox game</summary>
+        <div class="body">
+          <p>Turn on steering assist. Set up Copilot with a second controller if someone may need to help.</p>
+        </div>
+      </details>
+    </div>
+  </details>
+</main>
+<script>
+  const all = () => document.querySelectorAll("details");
+  const btn = document.getElementById("openAll");
+  btn.onclick = () => { const open = btn.textContent === "Open all"; all().forEach((d) => (d.open = open)); btn.textContent = open ? "Close all" : "Open all"; };
+  document.getElementById("printCard").onclick = () => { document.body.classList.add("cardOnly"); window.print(); document.body.classList.remove("cardOnly"); };
+  // open a section linked by #id (on load and when a link on the page is followed)
+  const openHash = () => { const t = location.hash && document.querySelector(location.hash); if (t && t.tagName === "DETAILS") { t.open = true; t.scrollIntoView(); } };
+  openHash(); addEventListener("hashchange", openHash);
+</script>
+</body>
+</html>

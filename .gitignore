@@ -1,0 +1,8 @@
+# local Arduino libraries (tools/setup.ps1 recreates them at the pinned versions)
+firmware/.arduino/
+build/
+*.bin
+*.elf
+
+# the project plan and session notes stay on this PC only
+XPlus.md

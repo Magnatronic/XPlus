@@ -1,0 +1,2 @@
+# Cardputer ADV as the XAC receiver. USB-OTG (TinyUSB) for the gamepad, CDC for INFO.
+default_fqbn: esp32:esp32:m5stack_cardputer:USBMode=default,CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB,CPUFreq=80

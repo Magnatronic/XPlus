@@ -1,0 +1,1402 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XPlus Steering Practice</title>
+<style>
+  :root {
+    --bg: #0d1017; --panel: #161b25; --panel2: #1d2430; --line: #2b3444; --text: #f4f6fb; --dim: #9aa4b6;
+    --accent: #2fd3ff; --good: #3ddc84; --warn: #ffb020; --bad: #ff4d5e; --gold: #ffd23f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  header { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; padding: 6px 16px;
+    background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .brand { font-weight: 800; font-size: 18px; letter-spacing: .5px; }
+  .brand span { color: var(--accent); }
+  nav { display: flex; gap: 2px; flex-wrap: wrap; }
+  nav button, nav a { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 6px 10px;
+    color: var(--dim); font: inherit; font-size: 16px; text-decoration: none; cursor: pointer; }
+  nav button.on, nav a.on { color: var(--text); border-bottom-color: var(--accent); }
+  button, select, input { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 6px 12px; }
+  button { cursor: pointer; }
+  button.big { font-size: 26px; font-weight: 700; padding: 14px 40px; background: var(--good); color: #062; border-color: var(--good); }
+  button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .chip { margin-left: auto; padding: 3px 12px; border-radius: 999px; font-weight: 600; font-size: 14px; }
+  .chip.ok { background: #123d27; color: var(--good); } .chip.none { background: #3d2c0a; color: var(--warn); }
+  main { padding: 10px 16px; max-width: 1200px; margin: 0 auto; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+  .row { display: flex; gap: 12px 18px; flex-wrap: wrap; align-items: center; }
+  .dim { color: var(--dim); }
+  label { display: inline-flex; gap: 8px; align-items: center; }
+  details summary { cursor: pointer; color: var(--dim); }
+  .hidden { display: none !important; }
+
+  /* game picker and options: two slim rows */
+  .picker { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pick { padding: 5px 14px; border-radius: 999px; font-size: 16px; color: var(--dim); }
+  .pick.on { border-color: var(--accent); background: #10303a; color: var(--text); }
+  .opts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 8px 0 10px; font-size: 15px; color: var(--dim); }
+  .opts select, .opts input, .opts button { font-size: 15px; padding: 3px 8px; }
+  .opts .right { margin-left: auto; display: flex; gap: 14px; align-items: center; }
+  .tag { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--accent); }
+
+  /* check page */
+  .wheelWrap { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 4px; }
+  #wheel { width: min(260px, 60vw); height: auto; transition: none; }
+  .meter { position: relative; height: 54px; width: 100%; border-radius: 14px; overflow: hidden; background: #0f141d; border: 2px solid var(--line); }
+  .meter .fill { position: absolute; top: 5px; bottom: 5px; border-radius: 9px; background: var(--accent); }
+  .meter .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; background: var(--text); transform: translateX(-50%); }
+  .bigread { font-size: 34px; font-weight: 800; }
+  .axes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-top: 12px; }
+  .axis { font-size: 14px; } .axis .meter { height: 18px; border-width: 1px; border-radius: 6px; } .axis .meter .fill { top: 2px; bottom: 2px; border-radius: 3px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .btns span { min-width: 34px; text-align: center; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); font-size: 14px; }
+  .btns span.down { background: var(--good); color: #000; border-color: var(--good); }
+
+  /* stage */
+  #stage { position: relative; aspect-ratio: 16 / 9; max-width: calc((100vh - 150px) * 16 / 9); margin: 0 auto; }
+  canvas { display: block; width: 100%; height: 100%; border-radius: 12px; border: 1px solid var(--line); background: #000; touch-action: none; }
+  #stage:fullscreen canvas { border-radius: 0; border: 0; height: 100vh; width: auto; aspect-ratio: 16 / 9; margin: 0 auto; }
+  #stage:fullscreen { max-width: none; aspect-ratio: auto; background: #000; display: flex; align-items: center; justify-content: center; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; background: rgba(5, 8, 14, .78); border-radius: 16px; text-align: center; padding: 20px; }
+  .overlay h2 { font-size: 42px; margin: 0; }
+  .overlay .dim { font-size: 15px; }
+  .overlay p { margin: 0; max-width: 640px; font-size: 20px; }
+  .stars { font-size: 54px; letter-spacing: 8px; color: var(--gold); min-height: 1em; }
+  .stars .off { color: #3a4252; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  @media (max-width: 640px) { body { font-size: 16px; } .overlay h2 { font-size: 30px; } .chip { margin-left: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">X<span>Plus</span> steering</div>
+  <nav id="tabs">
+    <button data-tab="play" class="on">Play</button>
+    <button data-tab="check">Check steering</button>
+    <button data-tab="results">Results</button>
+    <a href="help.html">Help</a>
+  </nav>
+  <span id="padStatus" class="chip none">No receiver: plug in, press a key</span>
+</header>
+
+<main>
+  <!-- PLAY -->
+  <section id="tab-play">
+    <div class="picker" id="picker">
+      <button class="pick on" data-game="kart" data-tag="Left / right">Kart Road</button>
+      <button class="pick" data-game="bricks" data-tag="Left / right">Bat and Bricks</button>
+      <button class="pick" data-game="catch" data-tag="Steps">Fruit Catch</button>
+      <button class="pick" data-game="targets" data-tag="Control">Target Practice</button>
+      <button class="pick" data-game="maze" data-tag="4 directions">Maze</button>
+      <button class="pick" data-game="menu" data-tag="4 directions">Menu Trainer</button>
+      <button class="pick" data-game="bubbles" data-tag="Pointer">Bubble Pop</button>
+    </div>
+    <div class="opts">
+      <label>Player <input id="who" placeholder="name or site" size="12"></label>
+      <label>Speed <select id="speed"><option value="0.6">Gentle</option><option value="1" selected>Medium</option><option value="1.4">Fast</option></select></label>
+      <label>Length <select id="dur"><option value="30">30 s</option><option value="60" selected>1 min</option><option value="120">2 min</option><option value="300">5 min</option></select></label>
+      <label id="modeWrap">Steering <select id="mode"><option value="car" selected>Like a car</option><option value="easy">Easy</option></select></label>
+      <label id="popWrap">Pop by <select id="pop"><option value="touch" selected>Touching</option><option value="click">Clicking</option></select></label>
+      <span class="right"><label><input type="checkbox" id="sound" checked> Sound</label>
+        <button id="fullscreen">Full screen</button></span>
+    </div>
+    <div id="stage">
+      <canvas id="cv" width="1280" height="720"></canvas>
+      <div class="overlay" id="overlay">
+        <p class="tag" id="ovTag">Left / right</p>
+        <h2 id="ovTitle">Kart Road</h2>
+        <div class="stars" id="ovStars"></div>
+        <p id="ovText"></p>
+        <button class="big" id="startBtn">Start</button>
+        <p class="dim" id="modeHelp"></p>
+        <p class="dim">Space or Enter starts. Esc stops. Arrow keys steer too.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHECK -->
+  <section id="tab-check" class="hidden">
+    <div class="card">
+      <div class="wheelWrap">
+        <svg id="wheel" viewBox="-110 -110 220 220" aria-hidden="true">
+          <g id="wheelG">
+            <circle r="96" fill="none" stroke="#2fd3ff" stroke-width="16"/>
+            <circle r="22" fill="#2fd3ff"/>
+            <rect x="-90" y="-7" width="180" height="14" rx="7" fill="#2fd3ff"/>
+            <rect x="-7" y="0" width="14" height="90" rx="7" fill="#2fd3ff"/>
+            <rect x="-10" y="-106" width="20" height="22" rx="4" fill="#ffd23f"/>
+          </g>
+        </svg>
+        <div class="bigread" id="checkRead">Centre</div>
+        <div class="meter" id="checkMeter"><div class="fill"></div><div class="mid"></div></div>
+        <div class="row" style="width:100%"><span class="dim" style="min-width:90px">Up / down</span>
+          <div class="meter" id="checkMeterY" style="flex:1;height:30px"><div class="fill"></div><div class="mid"></div></div>
+          <span class="dim" id="checkBtn" style="min-width:90px;text-align:right">button</span></div>
+        <p class="dim" style="margin:0;text-align:center">Turn the steering both ways. The wheel and bar should follow, and come back to the middle when you relax.</p>
+      </div>
+    </div>
+    <div class="card">
+      <details id="setupDetails">
+        <summary>Setup details (only needed if the steering doesn't show)</summary>
+        <div class="row" style="margin-top:12px">
+          <label>Controller <select id="padSel"></select></label>
+          <label>Steering comes from <select id="axisSel"></select></label>
+          <label>Up / down comes from <select id="axisYSel"></select></label>
+          <label><input type="checkbox" id="invert"> Swap left and right</label>
+        </div>
+        <p class="dim" style="font-size:15px">The XPlus receiver steers on the first axis ("Left stick left/right"), plugged into this PC or through
+          the Xbox Adaptive Controller. Each bar below is one input from the controller; the one that moves when you steer is the one to pick.</p>
+        <div class="axes" id="axes"></div>
+        <div class="btns" id="buttons"></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="tab-results" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content: space-between">
+        <h2 style="margin:0">Results</h2>
+        <div class="row">
+          <button id="csvRuns">Download results (CSV)</button>
+          <button id="csvSamples">Download last game's detail (CSV)</button>
+          <button id="clearRuns">Clear</button>
+        </div>
+      </div>
+      <p class="dim">Kept in this browser on this computer only. Download them to keep a record.</p>
+      <table><thead><tr><th>When</th><th>Player</th><th>Game</th><th>Length</th><th>Result</th><th>Stars</th></tr></thead>
+        <tbody id="runRows"></tbody></table>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("xplus." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("xplus." + k, JSON.stringify(v)); } catch {} },
+};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ======================================================================
+// Input: -1 (left) .. 1 (right), from the chosen gamepad axis, the d-pad, or arrow keys.
+// ======================================================================
+const input = { padIndex: store.get("padIndex", -1), axis: store.get("axis", 0), axisY: store.get("axisY", 1), invert: store.get("invert", false),
+  keyLeft: false, keyRight: false, keyUp: false, keyDown: false, keyBtn: false, x: 0, y: 0, btn: false, btnEdge: false,
+  source: "none", pad: null };
+// The real mouse over the game (PC mouse mode, or any mouse), in canvas pixels.
+const mouse = { x: 0, y: 0, at: 0, down: false, clicks: 0 };
+function pads() { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); }
+// Chrome on Windows reports a USB HID hat as an axis: -1 up, steps of 2/7 clockwise, > 1 = centred.
+function hatX(v) {
+  if (v === undefined || v > 1.01 || v < -1.01) return 0;
+  const step = Math.round((v + 1) / (2 / 7));
+  if (step >= 1 && step <= 3) return 1;
+  if (step >= 5 && step <= 7) return -1;
+  return 0;
+}
+function hatY(v) {
+  if (v === undefined || v > 1.01 || v < -1.01) return 0;
+  const step = Math.round((v + 1) / (2 / 7));
+  if (step === 0 || step === 1 || step === 7) return -1;
+  if (step >= 3 && step <= 5) return 1;
+  return 0;
+}
+function readInput() {
+  const list = pads();
+  const pad = list.find((p) => p.index === input.padIndex) || list[0] || null;
+  input.pad = pad;
+  let x = 0, source = "none";
+  if (pad) {
+    const a = pad.axes[input.axis] ?? 0;
+    x = Math.abs(a) < 0.02 ? 0 : a;
+    source = "stick";
+    let d = 0;
+    if (pad.mapping === "standard") d = (pad.buttons[15]?.pressed ? 1 : 0) - (pad.buttons[14]?.pressed ? 1 : 0);
+    else if (pad.axes.length > 9) d = hatX(pad.axes[9]);
+    if (d !== 0 && Math.abs(x) < 0.05) { x = d; source = "d-pad"; }
+  }
+  const k = (input.keyRight ? 1 : 0) - (input.keyLeft ? 1 : 0);
+  if (k !== 0) { x = k; source = "keys"; }
+  if (input.invert) x = -x;
+  input.x = clamp(x, -1, 1);
+  input.source = source;
+  // up / down (4 directions) and a select button
+  let y = 0, btn = false;
+  if (pad) {
+    const b = pad.axes[input.axisY] ?? 0;
+    y = Math.abs(b) < 0.02 ? 0 : b;
+    let d = 0;
+    if (pad.mapping === "standard") d = (pad.buttons[13]?.pressed ? 1 : 0) - (pad.buttons[12]?.pressed ? 1 : 0);
+    else if (pad.axes.length > 9) d = hatY(pad.axes[9]);
+    if (d !== 0 && Math.abs(y) < 0.05) y = d;
+    // any button except the d-pad's (12-15 in the standard layout)
+    btn = pad.buttons.some((bt, i) => bt.pressed && !(pad.mapping === "standard" && i >= 12 && i <= 15));
+  }
+  const ky = (input.keyDown ? 1 : 0) - (input.keyUp ? 1 : 0);
+  if (ky !== 0) y = ky;
+  input.y = clamp(y, -1, 1);
+  btn = btn || input.keyBtn || mouse.down;
+  input.btnEdge = btn && !input.btn;
+  input.btn = btn;
+  return input.x;
+}
+addEventListener("keydown", (e) => {
+  const typing = ["INPUT", "SELECT"].includes(document.activeElement?.tagName);
+  if (e.key === "ArrowLeft") { input.keyLeft = true; e.preventDefault(); }
+  if (e.key === "ArrowRight") { input.keyRight = true; e.preventDefault(); }
+  if (e.key === "ArrowUp") { input.keyUp = true; e.preventDefault(); }
+  if (e.key === "ArrowDown") { input.keyDown = true; e.preventDefault(); }
+  if ((e.key === " " || e.key === "Enter") && game.running) { input.keyBtn = true; e.preventDefault(); }
+  if ((e.key === " " || e.key === "Enter") && !typing && currentTab === "play" && !game.running) { e.preventDefault(); startGame(); }
+  if (e.key === "Escape" && game.running) stopGame(true);
+});
+addEventListener("keyup", (e) => {
+  if (e.key === "ArrowLeft") input.keyLeft = false;
+  if (e.key === "ArrowRight") input.keyRight = false;
+  if (e.key === "ArrowUp") input.keyUp = false;
+  if (e.key === "ArrowDown") input.keyDown = false;
+  if (e.key === " " || e.key === "Enter") input.keyBtn = false;
+});
+addEventListener("blur", () => { input.keyLeft = input.keyRight = input.keyUp = input.keyDown = input.keyBtn = false; mouse.down = false; });
+
+function refreshPadLists() {
+  const list = pads();
+  const sel = $("padSel");
+  sel.innerHTML = list.length ? list.map((p) => `<option value="${p.index}">${p.id.slice(0, 50)}</option>`).join("") : `<option value="-1">none</option>`;
+  if (list.some((p) => p.index === input.padIndex)) sel.value = String(input.padIndex);
+  input.padIndex = Number(sel.value);
+  const pad = list.find((p) => p.index === input.padIndex);
+  const n = pad ? pad.axes.length : 4;
+  const std = pad && pad.mapping === "standard";
+  const name = (i) => std ? (["Left stick left/right", "Left stick up/down", "Right stick left/right", "Right stick up/down"][i] || `Input ${i + 1}`)
+    : (["Left stick left/right", "Left stick up/down", "Right stick left/right"][i] || `Input ${i + 1}`);
+  $("axisSel").innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i}">${name(i)}</option>`).join("");
+  $("axisSel").value = String(Math.min(input.axis, n - 1));
+  input.axis = Number($("axisSel").value);
+  $("axisYSel").innerHTML = $("axisSel").innerHTML;
+  $("axisYSel").value = String(Math.min(input.axisY, n - 1));
+  input.axisY = Number($("axisYSel").value);
+  const st = $("padStatus");
+  st.textContent = pad ? "Steering connected" : "No receiver: plug in, press a key";
+  st.className = "chip " + (pad ? "ok" : "none");
+}
+addEventListener("gamepadconnected", refreshPadLists);
+addEventListener("gamepaddisconnected", refreshPadLists);
+$("padSel").onchange = () => { input.padIndex = Number($("padSel").value); store.set("padIndex", input.padIndex); refreshPadLists(); };
+$("axisSel").onchange = () => { input.axis = Number($("axisSel").value); store.set("axis", input.axis); };
+$("axisYSel").onchange = () => { input.axisY = Number($("axisYSel").value); store.set("axisY", input.axisY); };
+$("invert").checked = input.invert;
+$("invert").onchange = () => { input.invert = $("invert").checked; store.set("invert", input.invert); };
+
+// remembered choices
+for (const [id, key, def] of [["who", "who", ""], ["speed", "speed", "1"], ["dur", "dur", "60"], ["mode", "mode", "car"], ["pop", "pop", "touch"]]) {
+  $(id).value = String(store.get(key, def));
+  $(id).addEventListener("change", () => store.set(key, $(id).value));
+  $(id).addEventListener("input", () => store.set(key, $(id).value));
+}
+for (const [id, def] of [["speed", "1"], ["dur", "60"], ["mode", "car"], ["pop", "touch"]]) if ($(id).selectedIndex < 0) $(id).value = def;  // an old saved value
+$("sound").checked = store.get("sound", true);
+$("sound").onchange = () => store.set("sound", $("sound").checked);
+$("fullscreen").onclick = () => { const el = $("stage"); (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.())?.catch?.(() => {}); };
+const MODE_HELP = {
+  kart: {
+    car: "Like a car: steering turns the kart for as long as you hold it, and bends push you outwards, so you keep steering round them. The same as the Xbox games.",
+    easy: "Easy: the kart goes where you point and bends don't push you. Good for a first go, or to practise reaching left and right.",
+  },
+  bricks: {
+    car: "Like a car: the bat keeps moving while you steer, and stops when you come back to the middle.",
+    easy: "Easy: the bat goes where you point.",
+  },
+};
+function showModeHelp() { $("modeHelp").textContent = MODE_HELP[selected] ? MODE_HELP[selected][$("mode").value] : ""; }
+$("mode").addEventListener("change", showModeHelp);
+
+// ======================================================================
+// Sound: short Web Audio tones
+// ======================================================================
+let actx = null;
+function tone(freq, ms, type = "sine", vol = 0.12, when = 0) {
+  if (!$("sound").checked) return;
+  try {
+    actx = actx || new AudioContext();
+    const t = actx.currentTime + when;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000);
+    o.connect(g).connect(actx.destination);
+    o.start(t); o.stop(t + ms / 1000 + 0.02);
+  } catch {}
+}
+const sfx = {
+  coin() { tone(988, 70, "square", 0.05); tone(1319, 140, "square", 0.05, 0.07); },
+  bump() { tone(110, 180, "sawtooth", 0.05); },
+  move() { tone(520, 50, "triangle", 0.08); },
+  good() { tone(660, 90); tone(880, 90, "sine", 0.12, 0.09); tone(1175, 160, "sine", 0.12, 0.18); },
+  miss() { tone(220, 200, "triangle", 0.07); },
+  count(n) { tone(n ? 440 : 880, n ? 160 : 400, "square", 0.06); },
+  end() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 180, "triangle", 0.1, i * 0.13)); },
+};
+
+// ======================================================================
+// Canvas + shared drawing
+// ======================================================================
+const cv = $("cv"), ctx = cv.getContext("2d");
+const CW = cv.width, CH = cv.height;
+function canvasPoint(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * CW / r.width, y: (e.clientY - r.top) * CH / r.height }; }
+cv.addEventListener("pointermove", (e) => { const q = canvasPoint(e); mouse.x = q.x; mouse.y = q.y; mouse.at = performance.now(); });
+cv.addEventListener("pointerdown", (e) => { const q = canvasPoint(e); mouse.x = q.x; mouse.y = q.y; mouse.at = performance.now(); mouse.down = true; mouse.clicks++; });
+addEventListener("pointerup", () => { mouse.down = false; });
+const particles = [];
+function burst(x, y, col, n = 14) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = 120 + Math.random() * 260;
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120, life: 0.7 + Math.random() * 0.4, col });
+  }
+}
+function stepParticles(dt) {
+  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; p.life -= dt; }
+  for (let i = particles.length - 1; i >= 0; i--) if (particles[i].life <= 0) particles.splice(i, 1);
+}
+function drawParticles() {
+  for (const p of particles) { ctx.globalAlpha = clamp(p.life * 1.5, 0, 1); ctx.fillStyle = p.col; ctx.fillRect(p.x - 5, p.y - 5, 10, 10); }
+  ctx.globalAlpha = 1;
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function hudBox(x, y, label, value, align = "left") {
+  ctx.font = "600 22px system-ui"; ctx.textAlign = align; ctx.fillStyle = "rgba(0,0,0,.45)";
+  const w = 200, bx = align === "left" ? x : x - w;
+  rr(bx, y, w, 70, 14); ctx.fill();
+  ctx.fillStyle = "#c9d3e3"; ctx.fillText(label, align === "left" ? x + 16 : x - 16, y + 26);
+  ctx.fillStyle = "#fff"; ctx.font = "800 32px system-ui"; ctx.fillText(value, align === "left" ? x + 16 : x - 16, y + 60);
+}
+function steerGauge() {  // a small bar at the bottom showing the steering, in every game
+  const w = 360, x = CW / 2 - w / 2, y = CH - 34;
+  ctx.fillStyle = "rgba(0,0,0,.45)"; rr(x - 8, y - 8, w + 16, 30, 12); ctx.fill();
+  ctx.fillStyle = "#2fd3ff";
+  const v = input.x * w / 2;
+  ctx.fillRect(CW / 2 + Math.min(0, v), y, Math.abs(v), 14);
+  ctx.fillStyle = "#fff"; ctx.fillRect(CW / 2 - 2, y - 5, 4, 24);
+}
+function star(x, y, r, col) {
+  ctx.fillStyle = col; ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+  ctx.closePath(); ctx.fill();
+}
+
+// ======================================================================
+// A pseudo-3D road, for Kart Road
+// (segments projected one by one, nearest first; sprites drawn back to front)
+// ======================================================================
+const SEG = 200, ROAD_W = 2000, CAM_H = 1000, DRAW = 140, DEPTH = 1 / Math.tan((100 / 2) * Math.PI / 180);
+const PALETTE = {
+  light: { grass: "#3fae4a", rumble: "#f4f6fb", road: "#5b6170", lane: "#f4f6fb" },
+  dark: { grass: "#379a42", rumble: "#e0393e", road: "#575d6b", lane: null },
+};
+function makeRoad(sections) {  // sections: [length, curve]
+  const segs = [];
+  const add = (curve) => { const i = segs.length; segs.push({ i, curve, z1: i * SEG, z2: (i + 1) * SEG, col: Math.floor(i / 3) % 2 ? PALETTE.dark : PALETTE.light, sprites: [] }); };
+  for (const [n, c] of sections) {  // ease in, hold, ease out
+    const e = Math.max(1, Math.floor(n / 4));
+    for (let i = 0; i < e; i++) add(lerp(0, c, (1 - Math.cos(i / e * Math.PI)) / 2));
+    for (let i = 0; i < n - 2 * e; i++) add(c);
+    for (let i = 0; i < e; i++) add(lerp(c, 0, (1 - Math.cos(i / e * Math.PI)) / 2));
+  }
+  return { segs, length: segs.length * SEG };
+}
+function project(camX, camZ, wx, wz, out) {
+  const z = wz - camZ;
+  const s = DEPTH / Math.max(z, 1);
+  out.x = CW / 2 + s * (wx - camX) * CW / 2;
+  out.y = CH / 2 - s * (0 - CAM_H) * CH / 2;
+  out.w = s * ROAD_W * CW / 2;
+  out.s = s;
+  out.z = z;
+}
+function drawBackground(skyOffset) {
+  const g = ctx.createLinearGradient(0, 0, 0, CH / 2);
+  g.addColorStop(0, "#3f8fe0"); g.addColorStop(1, "#bfe6ff");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH / 2 + 2);
+  ctx.fillStyle = "#3fae4a"; ctx.fillRect(0, CH / 2, CW, CH / 2);  // ground to the horizon
+  // far hills (parallax with the bends)
+  ctx.fillStyle = "#7aa7c7";
+  ctx.beginPath(); ctx.moveTo(0, CH / 2);
+  for (let x = 0; x <= CW; x += 20) ctx.lineTo(x, CH / 2 - 60 - 40 * Math.sin((x + skyOffset * 0.3) / 140) - 25 * Math.sin((x + skyOffset * 0.3) / 53));
+  ctx.lineTo(CW, CH / 2); ctx.fill();
+  ctx.fillStyle = "#5f9a6a";
+  ctx.beginPath(); ctx.moveTo(0, CH / 2);
+  for (let x = 0; x <= CW; x += 20) ctx.lineTo(x, CH / 2 - 25 - 20 * Math.sin((x + skyOffset * 0.6) / 90));
+  ctx.lineTo(CW, CH / 2); ctx.fill();
+  // clouds
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  for (let i = 0; i < 5; i++) {
+    const x = ((i * 320 - skyOffset * 0.15) % (CW + 300) + CW + 300) % (CW + 300) - 150, y = 70 + (i % 3) * 45;
+    ctx.beginPath(); ctx.ellipse(x, y, 70, 22, 0, 0, Math.PI * 2); ctx.ellipse(x + 40, y - 12, 50, 22, 0, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function quad(x1, y1, w1, x2, y2, w2, col) {
+  ctx.fillStyle = col; ctx.beginPath();
+  ctx.moveTo(x1 - w1, y1 + 1); ctx.lineTo(x2 - w2, y2 - 1); ctx.lineTo(x2 + w2, y2 - 1); ctx.lineTo(x1 + w1, y1 + 1); ctx.closePath(); ctx.fill();
+}
+// Draws the road from `pos` with the player at `playerX` (road widths). lanes: 1 (a centre line) or 3.
+function drawRoad(road, pos, playerX, lanes) {
+  const segs = road.segs, n = segs.length;
+  const base = Math.floor(pos / SEG) % n, basePct = (pos % SEG) / SEG;
+  let x = 0, dx = -segs[base].curve * basePct, maxy = CH;
+  const p1 = {}, p2 = {};
+  const visible = [];
+  for (let k = 0; k < DRAW; k++) {
+    const seg = segs[(base + k) % n];
+    const loop = (base + k) >= n ? road.length : 0;
+    const camX = playerX * ROAD_W;
+    project(camX - x, pos, 0, seg.z1 + loop, p1);
+    project(camX - x - dx, pos, 0, seg.z2 + loop, p2);
+    x += dx; dx += seg.curve;
+    seg.clip = maxy;
+    seg.p1 = { ...p1 }; seg.p2 = { ...p2 };
+    visible.push(seg);
+    if (p1.z <= 1 || p2.y >= p1.y || p2.y >= maxy) continue;
+    const c = seg.col;
+    ctx.fillStyle = c.grass; ctx.fillRect(0, p2.y - 1, CW, p1.y - p2.y + 1);  // overlap upwards: farther slices are drawn later
+    const r1 = p1.w / 8, r2 = p2.w / 8;
+    quad(p1.x, p1.y, p1.w + r1, p2.x, p2.y, p2.w + r2, c.rumble);
+    quad(p1.x, p1.y, p1.w, p2.x, p2.y, p2.w, c.road);
+    if (c.lane) {
+      const l1 = p1.w / 40, l2 = p2.w / 40;
+      if (lanes === 3) for (const f of [-1 / 3, 1 / 3]) quad(p1.x + p1.w * 2 * f, p1.y, l1, p2.x + p2.w * 2 * f, p2.y, l2, c.lane);
+      else quad(p1.x, p1.y, l1, p2.x, p2.y, l2, c.lane);
+    }
+    maxy = p1.y;
+  }
+  return visible;  // for sprites (nearest first)
+}
+// sprite drawing (s = projection scale, x,y = road point on screen)
+function drawTree(x, y, s, side) {
+  const h = 1300 * s * CW / 2, w = h * 0.45;
+  if (h < 2) return;
+  ctx.fillStyle = "#6b4a2b"; ctx.fillRect(x - w * 0.08, y - h * 0.3, w * 0.16, h * 0.3);
+  ctx.fillStyle = side ? "#1f7a3a" : "#24873f";
+  for (let i = 0; i < 3; i++) {
+    const ty = y - h * (0.25 + i * 0.25), tw = w * (1 - i * 0.22);
+    ctx.beginPath(); ctx.moveTo(x - tw / 2, ty); ctx.lineTo(x, ty - h * 0.42); ctx.lineTo(x + tw / 2, ty); ctx.fill();
+  }
+}
+function drawCoin(x, y, s, spin) {
+  const r = 160 * s * CW / 2;
+  if (r < 1) return;
+  const sq = Math.abs(Math.cos(spin)) * 0.8 + 0.2;
+  ctx.fillStyle = "#b8860b"; ctx.beginPath(); ctx.ellipse(x, y - r * 1.6, r * sq, r, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.ellipse(x, y - r * 1.6, r * sq * 0.78, r * 0.78, 0, 0, Math.PI * 2); ctx.fill();
+}
+function drawStarSprite(x, y, s, spin) {
+  const r = 210 * s * CW / 2;
+  if (r < 1) return;
+  ctx.save(); ctx.translate(x, y - r * 1.5); ctx.rotate(Math.sin(spin) * 0.3);
+  star(0, 0, r, "#ffd23f"); ctx.restore();
+}
+function drawConeSprite(x, y, s) {
+  const h = 420 * s * CW / 2, w = h * 0.7;
+  if (h < 1) return;
+  ctx.fillStyle = "#ff7a1a"; ctx.beginPath(); ctx.moveTo(x - w / 2, y); ctx.lineTo(x, y - h); ctx.lineTo(x + w / 2, y); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.fillRect(x - w * 0.28, y - h * 0.5, w * 0.56, h * 0.13);
+  ctx.fillStyle = "#333"; ctx.fillRect(x - w * 0.6, y - 4, w * 1.2, 6);
+}
+function drawFruit(kind, x, y, t) {
+  if (kind === "bee") {
+    ctx.fillStyle = "rgba(255,255,255,.75)";
+    const flap = Math.sin(t * 40) * 6;
+    ctx.beginPath(); ctx.ellipse(x - 10, y - 26 + flap * 0.3, 16, 11 + flap, -0.4, 0, Math.PI * 2); ctx.ellipse(x + 10, y - 26 + flap * 0.3, 16, 11 + flap, 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.ellipse(x, y, 34, 24, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#1b1b1f"; for (const dx of [-12, 4]) ctx.fillRect(x + dx, y - 22, 8, 44);
+    ctx.beginPath(); ctx.arc(x + 28, y - 4, 4, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+  const col = kind === "apple" ? "#e23b3b" : kind === "orange" ? "#ff9f1a" : "#b5d84a";
+  ctx.fillStyle = col; ctx.beginPath();
+  if (kind === "pear") { ctx.ellipse(x, y + 8, 26, 30, 0, 0, Math.PI * 2); ctx.ellipse(x, y - 18, 16, 18, 0, 0, Math.PI * 2); }
+  else ctx.arc(x, y, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.arc(x - 10, y - 10, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#6b4a2b"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y - (kind === "pear" ? 34 : 28)); ctx.lineTo(x + 4, y - (kind === "pear" ? 46 : 40)); ctx.stroke();
+  ctx.fillStyle = "#3ddc84"; ctx.beginPath(); ctx.ellipse(x + 14, y - (kind === "pear" ? 40 : 36), 12, 6, -0.5, 0, Math.PI * 2); ctx.fill();
+}
+function drawKart(steer, offroad, t) {
+  const x = CW / 2, y = CH - 70 + (offroad ? Math.sin(t * 60) * 3 : 0);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(steer * 0.08);
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(0, 18, 150, 22, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#1b1b1f"; rr(-150, -26, 58, 52, 12); ctx.fill(); rr(92, -26, 58, 52, 12); ctx.fill();   // rear wheels
+  ctx.fillStyle = "#e23b3b"; rr(-110, -60, 220, 70, 22); ctx.fill();                                       // body
+  ctx.fillStyle = "#b82b2b"; rr(-110, -14, 220, 24, 10); ctx.fill();
+  ctx.fillStyle = "#ffd23f"; rr(-40, -78, 80, 22, 8); ctx.fill();                                           // spoiler
+  ctx.fillStyle = "#2fd3ff"; ctx.beginPath(); ctx.arc(0, -96, 34, 0, Math.PI * 2); ctx.fill();              // helmet
+  ctx.fillStyle = "#0d1017"; rr(-24, -104, 48, 16, 8); ctx.fill();                                          // visor
+  ctx.fillStyle = "#fff"; ctx.fillRect(-100, -40, 18, 10); ctx.fillRect(82, -40, 18, 10);                  // lights
+  ctx.restore();
+}
+
+// ======================================================================
+// Games: reset(), step(dt, x, speed) -> sample values, draw(), hud(), result()
+// ======================================================================
+let selected = store.get("game", "kart");
+if (selected === "lanes") selected = "catch";  // the old game's name
+if (!["kart", "bricks", "catch", "targets", "maze", "menu", "bubbles"].includes(selected)) selected = "kart";
+const games = {
+  kart: {
+    title: "Kart Road",
+    text: "Follow the road, collect coins and dodge cones. It gets faster and twistier every 20 seconds.",
+    header: ["t_s", "input", "kart_x", "on_road", "coins"],
+    build() {
+      const S = [];
+      const curves = [0, 2, 0, -2.5, 0, 3, 1.5, 0, -3, -1.5, 0, 2.5, -2.5, 0, 1, -1];
+      for (let i = 0; i < curves.length; i++) S.push([i % 2 ? 40 : 30, curves[i]]);
+      this.road = makeRoad(S);
+      // trees at the roadside; coins along a line that wanders across the road
+      for (const seg of this.road.segs) {
+        if (seg.i % 6 === 0) seg.sprites.push({ k: "tree", x: -1.7 - Math.random() * 0.8 });
+        if (seg.i % 6 === 3) seg.sprites.push({ k: "tree", x: 1.7 + Math.random() * 0.8 });
+        const line = 0.62 * Math.sin(seg.i / 23) + 0.2 * Math.sin(seg.i / 7.3);
+        if (seg.i % 9 === 0 && seg.i > 20) seg.sprites.push({ k: "coin", x: line, taken: false });
+        // cones away from the coin line: some from level 2, more from level 4
+        if (seg.i > 30 && seg.i % 26 === 13) seg.sprites.push({ k: "cone", x: clamp(line > 0 ? line - 0.75 : line + 0.75, -0.85, 0.85), minLevel: 2 });
+        if (seg.i > 30 && seg.i % 26 === 4) seg.sprites.push({ k: "cone", x: clamp(line > 0 ? line - 0.7 : line + 0.7, -0.85, 0.85), minLevel: 4 });
+      }
+    },
+    reset() {
+      if (!this.road) this.build();
+      for (const s of this.road.segs) for (const sp of s.sprites) sp.taken = false;
+      this.pos = 0; this.x = 0; this.t = 0; this.on = 0; this.coins = 0; this.coinsSeen = 0; this.sky = 0; this.offroad = false; this.lastSeg = 0;
+      this.level = 1; this.score = 0; this.streak = 0; this.cones = 0; this.slowUntil = 0;
+    },
+    step(dt, steer, speed) {
+      this.t += dt;
+      const lv = levelAt(this.t);
+      if (lv !== this.level) { this.level = lv; showBanner("Level " + lv + "!"); }
+      const max = SEG * 42 * speed * (1 + 0.1 * (this.level - 1));
+      const slowed = this.offroad || this.t < this.slowUntil;
+      const v = max * (slowed ? 0.55 : 1);
+      this.pos = (this.pos + v * dt) % this.road.length;
+      const seg = this.road.segs[Math.floor(this.pos / SEG) % this.road.segs.length];
+      const pct = v / max;
+      if ($("mode").value === "easy") this.x = lerp(this.x, steer * 1.1, clamp(dt * 10, 0, 1));
+      else {
+        this.x += steer * dt * 2.1 * pct;
+        this.x -= dt * 2 * pct * seg.curve * 0.22 * (1 + 0.12 * (this.level - 1));  // bends push outwards, more each level
+      }
+      this.x = clamp(this.x, -2, 2);
+      const wasOff = this.offroad;
+      this.offroad = Math.abs(this.x) > 1;
+      if (this.offroad && !wasOff) sfx.bump();
+      if (!this.offroad) this.on += dt;
+      this.sky += seg.curve * v * dt * 0.004;
+      // coins: checked as their segment passes under the kart
+      const segIdx = Math.floor(this.pos / SEG) % this.road.segs.length;
+      let ev = "";
+      while (this.lastSeg !== segIdx) {
+        this.lastSeg = (this.lastSeg + 1) % this.road.segs.length;
+        for (const sp of this.road.segs[this.lastSeg].sprites) {
+          if (sp.taken || (sp.minLevel && this.level < sp.minLevel)) continue;
+          if (sp.k === "coin") {
+            this.coinsSeen++;
+            if (Math.abs(sp.x - this.x) < 0.32) {
+              sp.taken = true; this.coins++; this.streak++;
+              this.score += 10 * Math.min(5, 1 + Math.floor(this.streak / 5));  // a streak of 5 doubles, 10 trebles...
+              sfx.coin(); burst(CW / 2, CH - 150, "#ffd23f", 10); ev = "coin";
+            } else this.streak = 0;
+          } else if (sp.k === "cone" && Math.abs(sp.x - this.x) < 0.25) {
+            sp.taken = true; this.cones++; this.streak = 0; this.slowUntil = this.t + 1.0;
+            sfx.bump(); burst(CW / 2, CH - 120, "#ff7a1a", 10); ev = "cone";
+          }
+        }
+      }
+      return [steer, +this.x.toFixed(3), this.offroad ? 0 : 1, ev];
+    },
+    draw() {
+      drawBackground(this.sky);
+      const vis = drawRoad(this.road, this.pos, this.x, 1);
+      for (let k = vis.length - 1; k > 0; k--) {
+        const seg = vis[k];
+        if (!seg.p1 || seg.p1.z <= 1) continue;
+        for (const sp of seg.sprites) {
+          if (sp.taken || (sp.minLevel && this.level < sp.minLevel)) continue;
+          const sx = seg.p1.x + seg.p1.s * sp.x * ROAD_W * CW / 2, sy = seg.p1.y;
+          if (sy > seg.clip + 2) continue;
+          if (sp.k === "tree") drawTree(sx, sy, seg.p1.s, sp.x > 0);
+          else if (sp.k === "cone") drawConeSprite(sx, sy, seg.p1.s);
+          else drawCoin(sx, sy, seg.p1.s, this.t * 5 + seg.i);
+        }
+      }
+      drawKart(input.x, this.offroad, this.t);
+      drawParticles();
+      steerGauge();
+    },
+    hud() {
+      const mult = Math.min(5, 1 + Math.floor(this.streak / 5));
+      return [["Score", `${this.score}`], ["Level", `${this.level}`], ["Coins", `${this.coins}${mult > 1 ? "  x" + mult : ""}`]];
+    },
+    result() {
+      const onRoad = this.t ? this.on / this.t : 0, coinRate = this.coinsSeen ? this.coins / this.coinsSeen : 0;
+      const stars = (onRoad > 0.6 ? 1 : 0) + (onRoad > 0.85 && coinRate > 0.4 ? 1 : 0) + (onRoad > 0.93 && coinRate > 0.7 && this.cones <= 2 ? 1 : 0);
+      return { summary: `Score ${this.score}: ${this.coins} of ${this.coinsSeen} coins, ${this.cones} cones, on the road ${pct(this.on, this.t)}, reached level ${this.level}`,
+        stars, onRoad, coins: this.coins, coinsSeen: this.coinsSeen, cones: this.cones, level: this.level, score: this.score };
+    },
+  },
+
+  catch: {
+    title: "Fruit Catch",
+    text: "Push left or right to move the basket: one push, one step, then relax. Catch the fruit and dodge the bees. It speeds up every 20 seconds.",
+    header: ["t_s", "input", "basket", "event"],
+    reset() {
+      this.slot = 1; this.bx = this.slotX(1); this.armed = true; this.items = []; this.next = 1.4; this.t = 0;
+      this.caught = 0; this.missed = 0; this.stung = 0; this.moves = 0; this.level = 1; this.tilt = 0;
+    },
+    slotX(i) { return CW / 2 + (i - 1) * CW * 0.28; },
+    step(dt, steer, speed) {
+      this.t += dt;
+      const lv = levelAt(this.t);
+      if (lv !== this.level) { this.level = lv; showBanner("Level " + lv + "!"); }
+      speed *= 1 + 0.1 * (this.level - 1);
+      let ev = "";
+      // one push = one step: past half way moves, back under 30% gets ready again
+      if (this.armed && Math.abs(steer) >= 0.5) {
+        const ns = clamp(this.slot + (steer > 0 ? 1 : -1), 0, 2);
+        if (ns !== this.slot) { this.slot = ns; this.moves++; ev = "move"; sfx.move(); this.tilt = Math.sign(steer); }
+        this.armed = false;
+      } else if (!this.armed && Math.abs(steer) < 0.3) this.armed = true;
+      this.bx = lerp(this.bx, this.slotX(this.slot), clamp(dt * 14, 0, 1));
+      this.tilt = lerp(this.tilt, 0, clamp(dt * 6, 0, 1));
+      // new fruit (and, from level 2, bees) from the trees
+      this.next -= dt;
+      if (this.next <= 0) {
+        const bee = this.level >= 2 && Math.random() < 0.2 + 0.03 * this.level;
+        const kinds = ["apple", "orange", "pear"];
+        this.items.push({ slot: Math.floor(Math.random() * 3), y: 250, kind: bee ? "bee" : kinds[Math.floor(Math.random() * 3)], wob: Math.random() * 6, done: false });
+        this.next = (1.9 + Math.random() * 1.0) / speed;
+      }
+      const basketY = CH - 120, vy = 210 * speed;
+      for (const it of this.items) {
+        it.y += vy * dt;
+        if (!it.done && it.y >= basketY - 20 && it.y <= basketY + 30) {
+          if (it.slot === this.slot) {
+            it.done = true; it.gone = true;
+            if (it.kind === "bee") { this.stung++; ev = "bee"; sfx.bump(); burst(this.bx, basketY, "#ffd23f", 8); }
+            else { this.caught++; ev = "fruit"; sfx.coin(); burst(this.bx, basketY - 10, it.kind === "apple" ? "#ff4d5e" : it.kind === "orange" ? "#ff9f1a" : "#b5e05a", 12); }
+          }
+        }
+        if (!it.done && it.y > basketY + 30) { it.done = true; if (it.kind !== "bee") { this.missed++; ev = ev || "missed"; } }
+      }
+      this.items = this.items.filter((it) => !it.gone && it.y < CH + 60);
+      return [steer, this.slot, ev];
+    },
+    draw() {
+      // sky, sun, hills, grass
+      const g = ctx.createLinearGradient(0, 0, 0, CH);
+      g.addColorStop(0, "#7cc8ff"); g.addColorStop(0.7, "#d9f1ff"); g.addColorStop(0.7, "#58b94e"); g.addColorStop(1, "#3f9a3a");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
+      ctx.fillStyle = "#ffe066"; ctx.beginPath(); ctx.arc(CW - 70, 70, 46, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#6dbb63";
+      ctx.beginPath(); ctx.moveTo(0, CH * 0.7);
+      for (let x = 0; x <= CW; x += 20) ctx.lineTo(x, CH * 0.7 - 30 - 25 * Math.sin(x / 160));
+      ctx.lineTo(CW, CH * 0.7); ctx.fill();
+      // three trees standing on the hill, with fruit hanging in them
+      for (let i = 0; i < 3; i++) {
+        const x = this.slotX(i), ground = CH * 0.7 + 4;
+        ctx.fillStyle = "#7a5230"; rr(x - 20, 230, 40, ground - 230, 8); ctx.fill();
+        ctx.fillStyle = i === 1 ? "#2f8f3f" : "#2a7f39";
+        for (const [dx, dy, r] of [[-80, 200, 70], [0, 165, 90], [80, 200, 70], [-40, 230, 62], [45, 232, 62]]) {
+          ctx.beginPath(); ctx.arc(x + dx, dy, r, 0, Math.PI * 2); ctx.fill();
+        }
+        for (const [dx, dy, k] of [[-70, 190, "apple"], [10, 140, "orange"], [70, 205, "pear"], [-20, 225, "apple"]])
+          { ctx.save(); ctx.translate(x + dx, dy); ctx.scale(0.55, 0.55); drawFruit(k, 0, 0, 0); ctx.restore(); }
+      }
+      // falling things
+      for (const it of this.items) {
+        const x = this.slotX(it.slot) + (it.kind === "bee" ? Math.sin(this.t * 6 + it.wob) * 22 : 0);
+        drawFruit(it.kind, x, it.y, this.t);
+      }
+      // the basket
+      const bx = this.bx, by = CH - 120;
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(this.tilt * 0.12);
+      ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.ellipse(0, 70, 120, 16, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#b9803f"; ctx.beginPath(); ctx.moveTo(-110, -10); ctx.lineTo(110, -10); ctx.lineTo(85, 62); ctx.lineTo(-85, 62); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "#8a5a28"; ctx.lineWidth = 5;
+      for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(-104 + k * 8, 10 + k * 20); ctx.lineTo(104 - k * 8, 10 + k * 20); ctx.stroke(); }
+      ctx.fillStyle = "#d39a55"; rr(-118, -22, 236, 18, 9); ctx.fill();
+      ctx.restore();
+      // ready light: green = push again
+      ctx.fillStyle = this.armed ? "#3ddc84" : "#ffb020";
+      ctx.beginPath(); ctx.arc(CW - 60, CH - 60, 18, 0, Math.PI * 2); ctx.fill();
+      drawParticles();
+      steerGauge();
+    },
+    hud() { return [["Fruit", `${this.caught}`], ["Missed", `${this.missed}`], ["Bees", `${this.stung}`], ["Level", `${this.level}`]]; },
+    result() {
+      const total = this.caught + this.missed, rate = total ? this.caught / total : 0;
+      const stars = (rate > 0.4 ? 1 : 0) + (rate > 0.65 ? 1 : 0) + (rate > 0.85 && this.stung <= 2 ? 1 : 0);
+      return { summary: `${this.caught} of ${total} fruit caught, ${this.stung} bees, ${this.moves} moves, reached level ${this.level}`, stars, level: this.level,
+        caught: this.caught, missed: this.missed, bees: this.stung, moves: this.moves };
+    },
+  },
+
+  bricks: {
+    title: "Bat and Bricks",
+    text: "Move the bat to bounce the ball into the bricks. Where it hits the bat aims it. A new, faster wall each time one is cleared.",
+    header: ["t_s", "input", "bat_x", "ball_x", "ball_y", "event"],
+    usesMode: true,
+    reset() {
+      this.t = 0; this.level = 1; this.hits = 0; this.misses = 0; this.bounces = 0; this.walls = 0;
+      this.batX = CW / 2; this.newWall(); this.serve();
+    },
+    batW() { return Math.max(150, 230 - (this.level - 1) * 12); },
+    newWall() {
+      const rows = Math.min(3 + this.level - 1, 6), cols = 10, w = (CW - 120) / cols, cols5 = ["#ff4d5e", "#ff9f1a", "#ffd23f", "#3ddc84", "#2fd3ff", "#b07cff"];
+      this.bricks = [];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++)
+        this.bricks.push({ x: 60 + c * w + 4, y: 120 + r * 38, w: w - 8, h: 30, alive: true, col: cols5[r % 6] });
+    },
+    serve() { this.wait = 1.0; this.bx = this.batX; this.by = CH - 80; this.vx = (Math.random() - 0.5) * 260; this.vy = -1; },
+    step(dt, x, speed) {
+      this.t += dt;
+      let ev = "";
+      const bw = this.batW(), batY = CH - 60, half = bw / 2;
+      if ($("mode").value === "easy") this.batX = lerp(this.batX, CW / 2 + x * (CW / 2 - half - 20), clamp(dt * 12, 0, 1));
+      else this.batX += x * 950 * speed * dt;
+      this.batX = clamp(this.batX, half + 10, CW - half - 10);
+      const v = 460 * speed * (1 + 0.08 * (this.walls));
+      if (this.wait > 0) {  // the ball sits on the bat, then goes
+        this.wait -= dt; this.bx = this.batX; this.by = batY - 22;
+        if (this.wait <= 0) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 0.8; this.vx = Math.cos(a) * v; this.vy = Math.sin(a) * v; }
+        return [x, Math.round(this.batX), Math.round(this.bx), Math.round(this.by), ""];
+      }
+      const steps = 4, r = 14;
+      for (let k = 0; k < steps; k++) {
+        this.bx += this.vx * dt / steps; this.by += this.vy * dt / steps;
+        if (this.bx < r + 10) { this.bx = r + 10; this.vx = Math.abs(this.vx); }
+        if (this.bx > CW - r - 10) { this.bx = CW - r - 10; this.vx = -Math.abs(this.vx); }
+        if (this.by < r + 100) { this.by = r + 100; this.vy = Math.abs(this.vy); }
+        // the bat: where it hits sets the angle
+        if (this.vy > 0 && this.by + r >= batY && this.by + r <= batY + 26 && Math.abs(this.bx - this.batX) <= half + r) {
+          // where it hits sets the angle, plus a little randomness so it never gets stuck going straight up and down
+          const f = clamp((this.bx - this.batX) / half, -1, 1), a = -Math.PI / 2 + f * 1.05 + (Math.random() - 0.5) * 0.25;
+          this.vx = Math.cos(a) * v; this.vy = Math.sin(a) * v; this.by = batY - r;
+          this.bounces++; ev = "bounce"; sfx.move();
+        }
+        for (const b of this.bricks) {
+          if (!b.alive || this.bx + r < b.x || this.bx - r > b.x + b.w || this.by + r < b.y || this.by - r > b.y + b.h) continue;
+          b.alive = false; this.hits++; ev = "brick"; sfx.coin(); burst(b.x + b.w / 2, b.y + b.h / 2, b.col, 10);
+          const fromSide = this.bx < b.x || this.bx > b.x + b.w;
+          if (fromSide) this.vx = -this.vx; else this.vy = -this.vy;
+          break;
+        }
+      }
+      if (this.by > CH + 30) { this.misses++; ev = "missed"; sfx.miss(); this.serve(); }
+      if (this.bricks.every((b) => !b.alive)) { this.walls++; this.level++; showBanner("Wall cleared!"); this.newWall(); this.serve(); }
+      return [x, Math.round(this.batX), Math.round(this.bx), Math.round(this.by), ev];
+    },
+    draw() {
+      const g = ctx.createLinearGradient(0, 0, 0, CH); g.addColorStop(0, "#1a1f3a"); g.addColorStop(1, "#0b0f18");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
+      for (const b of this.bricks) if (b.alive) { ctx.fillStyle = b.col; rr(b.x, b.y, b.w, b.h, 8); ctx.fill(); ctx.fillStyle = "rgba(255,255,255,.25)"; rr(b.x + 4, b.y + 4, b.w - 8, 7, 4); ctx.fill(); }
+      const bw = this.batW();
+      ctx.fillStyle = "#2fd3ff"; rr(this.batX - bw / 2, CH - 60, bw, 22, 11); ctx.fill();
+      ctx.shadowColor = "#fff"; ctx.shadowBlur = 18; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(this.bx, this.by, 14, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      drawParticles();
+    },
+    hud() { return [["Bricks", `${this.hits}`], ["Walls", `${this.walls}`], ["Missed", `${this.misses}`]]; },
+    result() {
+      const rate = this.bounces + this.misses ? this.bounces / (this.bounces + this.misses) : 0;
+      const stars = (rate > 0.5 ? 1 : 0) + (rate > 0.75 ? 1 : 0) + (rate > 0.9 ? 1 : 0);
+      return { summary: `${this.hits} bricks, ${this.walls} walls, ${this.bounces} bounces, ${this.misses} missed`, stars,
+        hits: this.hits, walls: this.walls, bounces: this.bounces, missed: this.misses };
+    },
+  },
+
+  maze: {
+    title: "Maze",
+    text: "Step through the maze: push up, down, left or right, then relax. Collect the stars on the way to the treasure. Each maze is bigger. Needs 4 directions (or the arrow keys).",
+    header: ["t_s", "input", "input_y", "col", "row", "event"],
+    reset() { this.t = 0; this.level = 1; this.done = 0; this.stars = 0; this.steps = 0; this.bumps = 0; this.armed = true; this.build(); },
+    build() {
+      const cols = Math.min(4 + this.level, 11), rows = Math.min(3 + this.level, 7);
+      this.cols = cols; this.rows = rows;
+      // a "perfect" maze: depth-first carving
+      this.cells = Array.from({ length: cols * rows }, () => ({ n: true, e: true, s: true, w: true, seen: false }));
+      const stack = [0]; this.cells[0].seen = true;
+      while (stack.length) {
+        const i = stack[stack.length - 1], c = i % cols, r = Math.floor(i / cols);
+        const next = [[0, -1, "n", "s"], [1, 0, "e", "w"], [0, 1, "s", "n"], [-1, 0, "w", "e"]]
+          .map(([dc, dr, a, b]) => ({ j: (r + dr) * cols + (c + dc), ok: c + dc >= 0 && c + dc < cols && r + dr >= 0 && r + dr < rows, a, b }))
+          .filter((o) => o.ok && !this.cells[o.j].seen);
+        if (!next.length) { stack.pop(); continue; }
+        const o = next[Math.floor(Math.random() * next.length)];
+        this.cells[i][o.a] = false; this.cells[o.j][o.b] = false; this.cells[o.j].seen = true; stack.push(o.j);
+      }
+      this.pc = 0; this.pr = 0; this.dx = 0; this.dy = 0; this.goal = cols * rows - 1;
+      this.starCells = new Set();
+      while (this.starCells.size < Math.min(3, cols * rows - 2)) { const k = 1 + Math.floor(Math.random() * (cols * rows - 2)); this.starCells.add(k); }
+    },
+    nextStep() {  // the first step of the shortest way to the next star or the treasure (for the self-test)
+      const want = new Set([...this.starCells, this.goal]), start = this.pr * this.cols + this.pc, prev = new Map([[start, null]]), q = [start];
+      let end = -1;
+      while (q.length) { const i = q.shift(); if (want.has(i) && i !== start) { end = i; break; }
+        const c = i % this.cols, r = Math.floor(i / this.cols), cell = this.cells[i];
+        for (const [d, j, wall] of [["U", i - this.cols, cell.n], ["D", i + this.cols, cell.s], ["L", i - 1, cell.w], ["R", i + 1, cell.e]])
+          if (!wall && !prev.has(j)) { prev.set(j, [i, d]); q.push(j); } }
+      let i = end, d = "";
+      while (i !== -1 && prev.get(i)) { d = prev.get(i)[1]; i = prev.get(i)[0]; if (i === start) break; }
+      return d;
+    },
+    step(dt, x) {
+      this.t += dt;
+      let ev = "";
+      const d = push4(this, x, input.y);
+      if (d) {
+        const cell = this.cells[this.pr * this.cols + this.pc];
+        const wall = d === "U" ? cell.n : d === "D" ? cell.s : d === "L" ? cell.w : cell.e;
+        if (wall) { this.bumps++; ev = "bump"; sfx.bump(); }
+        else {
+          this.pc += d === "R" ? 1 : d === "L" ? -1 : 0; this.pr += d === "D" ? 1 : d === "U" ? -1 : 0;
+          this.steps++; ev = "step"; sfx.move();
+          const k = this.pr * this.cols + this.pc;
+          if (this.starCells.delete(k)) { this.stars++; ev = "star"; sfx.coin(); }
+          if (k === this.goal) { this.done++; ev = "treasure"; sfx.good(); this.level++; showBanner("Treasure!"); this.build(); }
+        }
+      }
+      this.dx = lerp(this.dx, this.pc, clamp(dt * 14, 0, 1)); this.dy = lerp(this.dy, this.pr, clamp(dt * 14, 0, 1));
+      return [x, input.y, this.pc, this.pr, ev];
+    },
+    draw() {
+      ctx.fillStyle = "#1b2a1f"; ctx.fillRect(0, 0, CW, CH);
+      const top = 110, size = Math.min((CW - 160) / this.cols, (CH - top - 40) / this.rows);
+      const ox = (CW - size * this.cols) / 2, oy = top;
+      ctx.fillStyle = "#2c4a33"; rr(ox - 10, oy - 10, size * this.cols + 20, size * this.rows + 20, 16); ctx.fill();
+      ctx.strokeStyle = "#cfe8c0"; ctx.lineWidth = Math.max(5, size * 0.09); ctx.lineCap = "round";
+      for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
+        const cell = this.cells[r * this.cols + c], x = ox + c * size, y = oy + r * size;
+        ctx.beginPath();
+        if (cell.n) { ctx.moveTo(x, y); ctx.lineTo(x + size, y); }
+        if (cell.w) { ctx.moveTo(x, y); ctx.lineTo(x, y + size); }
+        if (r === this.rows - 1 && cell.s) { ctx.moveTo(x, y + size); ctx.lineTo(x + size, y + size); }
+        if (c === this.cols - 1 && cell.e) { ctx.moveTo(x + size, y); ctx.lineTo(x + size, y + size); }
+        ctx.stroke();
+      }
+      for (const k of this.starCells) star(ox + (k % this.cols + 0.5) * size, oy + (Math.floor(k / this.cols) + 0.5) * size, size * 0.28, "#ffd23f");
+      const gx = ox + (this.goal % this.cols + 0.5) * size, gy = oy + (Math.floor(this.goal / this.cols) + 0.5) * size;
+      ctx.fillStyle = "#8a5a28"; rr(gx - size * 0.3, gy - size * 0.18, size * 0.6, size * 0.4, 6); ctx.fill();
+      ctx.fillStyle = "#ffd23f"; ctx.fillRect(gx - size * 0.3, gy - size * 0.05, size * 0.6, size * 0.08);
+      const px = ox + (this.dx + 0.5) * size, py = oy + (this.dy + 0.5) * size;
+      ctx.fillStyle = "#2fd3ff"; ctx.beginPath(); ctx.arc(px, py, size * 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#0d1017"; ctx.beginPath(); ctx.arc(px - size * 0.1, py - size * 0.06, size * 0.05, 0, Math.PI * 2); ctx.arc(px + size * 0.1, py - size * 0.06, size * 0.05, 0, Math.PI * 2); ctx.fill();
+      drawPad4(CW - 80, CH - 80, this);
+      drawParticles();
+    },
+    hud() { return [["Treasure", `${this.done}`], ["Stars", `${this.stars}`], ["Steps", `${this.steps}`]]; },
+    result() {
+      const perMin = this.t ? this.done / (this.t / 60) : 0;
+      const stars = (this.done >= 1 ? 1 : 0) + (perMin >= 1.5 ? 1 : 0) + (perMin >= 3 && this.bumps <= this.steps * 0.2 ? 1 : 0);
+      return { summary: `${this.done} mazes, ${this.stars} stars, ${this.steps} steps, ${this.bumps} bumps into walls`, stars,
+        mazes: this.done, stars_collected: this.stars, steps: this.steps, bumps: this.bumps };
+    },
+  },
+
+  menu: {
+    title: "Menu Trainer",
+    text: "Move the highlight to the item asked for, then choose it: press a button, or keep still on it for 2 seconds. Practice for finding your way round a game's menus. Needs 4 directions (or the arrow keys).",
+    header: ["t_s", "input", "input_y", "cursor", "target", "event"],
+    labels: ["Play", "Garage", "Shop", "Friends", "Settings", "Music", "Profile", "Help", "Trophies", "Map", "Photos", "Quit"],
+    colours: ["#3ddc84", "#2fd3ff", "#ffd23f", "#ff9f1a", "#b07cff", "#ff4d5e", "#4dd0c8", "#9aa4b6", "#ffb020", "#7cc8ff", "#f78fb3", "#8a93a6"],
+    reset() { this.t = 0; this.level = 1; this.done = 0; this.wrong = 0; this.moves = 0; this.best = 0; this.armed = true; this.build(); },
+    build() {
+      const shapes = [[1, 3], [2, 3], [3, 3], [3, 4]];
+      [this.rows, this.cols] = shapes[Math.min(this.level - 1, shapes.length - 1)];
+      const n = this.rows * this.cols;
+      this.items = this.labels.map((l, i) => i).sort(() => Math.random() - 0.5).slice(0, n);
+      this.cur = 0; this.newTarget();
+    },
+    newTarget() {
+      do this.target = Math.floor(Math.random() * this.rows * this.cols); while (this.target === this.cur);
+      this.trialMoves = 0; this.still = 0; this.movedSince = false;
+      this.best += Math.abs(this.target % this.cols - this.cur % this.cols) + Math.abs(Math.floor(this.target / this.cols) - Math.floor(this.cur / this.cols));
+    },
+    choose() {
+      let ev;
+      if (this.cur === this.target) {
+        this.done++; ev = "right"; sfx.good();
+        const c = this.cellXY(this.cur); burst(c.x, c.y, "#3ddc84", 18);
+        if (this.done % 3 === 0 && this.level < 4) { this.level++; showBanner("Bigger menu!"); this.build(); } else this.newTarget();
+      } else { this.wrong++; ev = "wrong"; sfx.miss(); this.movedSince = false; }
+      return ev;
+    },
+    cellXY(i) {
+      const w = Math.min(280, (CW - 300) / this.cols), h = Math.min(150, (CH - 260) / this.rows);  // room for the pad on the right
+      const ox = (CW - w * this.cols) / 2, oy = 200 + ((CH - 260) - h * this.rows) / 2;
+      return { x: ox + (i % this.cols + 0.5) * w, y: oy + (Math.floor(i / this.cols) + 0.5) * h, w, h };
+    },
+    step(dt, x) {
+      this.t += dt;
+      let ev = "";
+      const d = push4(this, x, input.y);
+      if (d) {
+        let c = this.cur % this.cols, r = Math.floor(this.cur / this.cols);
+        c = clamp(c + (d === "R") - (d === "L"), 0, this.cols - 1); r = clamp(r + (d === "D") - (d === "U"), 0, this.rows - 1);
+        const nc = r * this.cols + c;
+        if (nc !== this.cur) { this.cur = nc; this.moves++; this.trialMoves++; this.movedSince = true; this.still = 0; ev = "move"; sfx.move(); }
+      }
+      // choose: a button, or keeping still on an item for 2 s after moving
+      const resting = Math.abs(x) < 0.3 && Math.abs(input.y) < 0.3;
+      this.still = resting && this.movedSince ? this.still + dt : 0;
+      if (input.btnEdge || this.still >= 2) ev = this.choose();
+      return [x, input.y, this.cur, this.target, ev];
+    },
+    draw() {
+      const g = ctx.createLinearGradient(0, 0, CW, CH); g.addColorStop(0, "#14213d"); g.addColorStop(1, "#0b0f18");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
+      ctx.textAlign = "center"; ctx.fillStyle = "#c9d3e3"; ctx.font = "600 30px system-ui"; ctx.fillText("Go to:", CW / 2, 128);
+      ctx.fillStyle = "#fff"; ctx.font = "900 56px system-ui"; ctx.fillText(this.labels[this.items[this.target]].toUpperCase(), CW / 2, 182);
+      for (let i = 0; i < this.rows * this.cols; i++) {
+        const c = this.cellXY(i), on = i === this.cur, col = this.colours[this.items[i]];
+        const w = c.w - 20, h = c.h - 20;
+        ctx.fillStyle = on ? "#22304a" : "#182238"; rr(c.x - w / 2, c.y - h / 2, w, h, 18); ctx.fill();
+        if (on) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 6; rr(c.x - w / 2, c.y - h / 2, w, h, 18); ctx.stroke(); }
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(c.x, c.y - h * 0.12, Math.min(26, h * 0.18), 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = on ? "#fff" : "#c9d3e3"; ctx.font = `700 ${Math.round(Math.min(30, h * 0.2))}px system-ui`;
+        ctx.fillText(this.labels[this.items[i]], c.x, c.y + h * 0.3);
+        if (on && this.still > 0) {  // the keep-still ring
+          ctx.strokeStyle = "#3ddc84"; ctx.lineWidth = 8; ctx.beginPath();
+          ctx.arc(c.x + w / 2 - 26, c.y - h / 2 + 26, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(this.still / 2, 0, 1)); ctx.stroke();
+        }
+      }
+      drawPad4(CW - 80, CH - 80, this);
+      drawParticles();
+    },
+    hud() { return [["Found", `${this.done}`], ["Level", `${this.level}`]]; },
+    result() {
+      const eff = this.moves ? clamp(this.best / this.moves, 0, 1) : 0;
+      const stars = (this.done >= 3 ? 1 : 0) + (this.done >= 6 && eff > 0.6 ? 1 : 0) + (this.done >= 9 && eff > 0.8 && this.wrong <= 1 ? 1 : 0);
+      return { summary: `${this.done} found, ${this.wrong} wrong choices, ${Math.round(eff * 100)}% of moves direct`, stars,
+        found: this.done, wrong: this.wrong, moves: this.moves, efficiency: +eff.toFixed(2) };
+    },
+  },
+
+  bubbles: {
+    title: "Bubble Pop",
+    text: "Move the pointer onto the bubbles to pop them. Use a mouse (or the receiver's PC mouse mode), or steer the pointer with 4 directions.",
+    header: ["t_s", "input", "input_y", "pointer_x", "pointer_y", "event"],
+    reset() { this.t = 0; this.level = 1; this.popped = 0; this.escaped = 0; this.bubbles = []; this.next = 0.3; this.px = CW / 2; this.py = CH / 2; },
+    step(dt, x, speed) {
+      this.t += dt;
+      const lv = levelAt(this.t);
+      if (lv !== this.level) { this.level = lv; showBanner("Level " + lv + "!"); }
+      let ev = "";
+      if (mouse.at && performance.now() - mouse.at < 1500) { this.px = mouse.x; this.py = mouse.y; }  // a real mouse
+      else {  // steering moves the pointer like a joystick
+        const y = input.y;
+        this.px = clamp(this.px + Math.sign(x) * x * x * 900 * dt, 0, CW);
+        this.py = clamp(this.py + Math.sign(y) * y * y * 900 * dt, 90, CH);
+      }
+      this.next -= dt;
+      if (this.next <= 0) {
+        const r = Math.max(42, 85 - this.level * 6) * (0.8 + Math.random() * 0.4);
+        this.bubbles.push({ x: 80 + Math.random() * (CW - 160), y: CH + r, r, vy: (70 + Math.random() * 50) * speed * (1 + 0.1 * (this.level - 1)), wob: Math.random() * 6, hue: Math.floor(Math.random() * 360) });
+        this.next = (1.3 + Math.random() * 0.8) / (1 + 0.12 * (this.level - 1));
+      }
+      const clickMode = $("pop").value === "click";
+      for (const b of this.bubbles) {
+        b.y -= b.vy * dt;
+        const bx = b.x + Math.sin(this.t * 1.5 + b.wob) * 18;
+        const over = Math.hypot(bx - this.px, b.y - this.py) < b.r;
+        if (!b.gone && over && (!clickMode || input.btnEdge)) {
+          b.gone = true; this.popped++; ev = "pop"; sfx.coin(); burst(bx, b.y, `hsl(${b.hue},80%,70%)`, 16);
+        }
+        if (!b.gone && b.y < 90 - b.r) { b.gone = true; this.escaped++; }
+      }
+      this.bubbles = this.bubbles.filter((b) => !b.gone);
+      return [x, input.y, Math.round(this.px), Math.round(this.py), ev];
+    },
+    draw() {
+      const g = ctx.createLinearGradient(0, 0, 0, CH); g.addColorStop(0, "#0b4f7a"); g.addColorStop(1, "#08243a");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
+      ctx.fillStyle = "rgba(255,255,255,.05)";  // light from above
+      for (let i = 0; i < 4; i++) { const x = 150 + i * 320 + Math.sin(this.t * 0.3 + i) * 40; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 70, 0); ctx.lineTo(x + 200, CH); ctx.lineTo(x + 60, CH); ctx.fill(); }
+      ctx.fillStyle = "#c9a96e"; ctx.beginPath(); ctx.moveTo(0, CH);
+      for (let x = 0; x <= CW; x += 40) ctx.lineTo(x, CH - 40 - 12 * Math.sin(x / 90)); ctx.lineTo(CW, CH); ctx.fill();
+      ctx.strokeStyle = "#2f9a5a"; ctx.lineWidth = 10; ctx.lineCap = "round";
+      for (const x0 of [90, 260, 980, 1160]) { ctx.beginPath(); ctx.moveTo(x0, CH - 40);
+        for (let k = 1; k <= 6; k++) ctx.lineTo(x0 + Math.sin(this.t * 1.2 + k * 0.8 + x0) * 14, CH - 40 - k * 34); ctx.stroke(); }
+      for (const b of this.bubbles) {
+        const bx = b.x + Math.sin(this.t * 1.5 + b.wob) * 18;
+        ctx.fillStyle = `hsla(${b.hue},80%,65%,.28)`; ctx.strokeStyle = `hsla(${b.hue},90%,80%,.9)`; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(bx, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.beginPath(); ctx.ellipse(bx - b.r * 0.35, b.y - b.r * 0.4, b.r * 0.22, b.r * 0.12, -0.6, 0, Math.PI * 2); ctx.fill();
+      }
+      // the pointer (drawn here as well, so it shows in full screen)
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(this.px, this.py, 22, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = input.btn ? "#3ddc84" : "#ffd23f"; ctx.beginPath(); ctx.arc(this.px, this.py, 7, 0, Math.PI * 2); ctx.fill();
+      drawParticles();
+    },
+    hud() { return [["Popped", `${this.popped}`], ["Got away", `${this.escaped}`], ["Level", `${this.level}`]]; },
+    result() {
+      const rate = this.popped + this.escaped ? this.popped / (this.popped + this.escaped) : 0;
+      const stars = (rate > 0.4 ? 1 : 0) + (rate > 0.65 ? 1 : 0) + (rate > 0.85 ? 1 : 0);
+      return { summary: `${this.popped} popped, ${this.escaped} got away, reached level ${this.level}`, stars, popped: this.popped, escaped: this.escaped, level: this.level };
+    },
+  },
+
+  targets: {
+    title: "Target Practice",
+    text: "Move the pointer into the green zone and hold it there until the ring fills. The zone gets smaller each time you hold it, and bigger after a miss.",
+    header: ["t_s", "input", "target", "inside", "trial"],
+    fixedLength: true,
+    reset() {
+      const spots = [-0.8, -0.45, 0.45, 0.8, -0.65, 0.65, 0, -0.9, 0.9, 0.25];
+      this.order = spots.sort(() => Math.random() - 0.5);
+      this.i = 0; this.t = 0; this.trials = []; this.half = 0.16; this.smallest = null; this.newTrial();
+    },
+    newTrial() { this.trialT = 0; this.hold = 0; this.reached = null; this.wait = 0.9; },
+    step(dt, x) {
+      this.t += dt;
+      if (this.i >= this.order.length) return [x, "", 0, this.i];
+      if (this.wait > 0) { this.wait -= dt; return [x, "", 0, this.i]; }
+      const c = this.order[this.i], half = this.half;
+      const inside = Math.abs(x - c) <= half;
+      this.trialT += dt;
+      if (inside && this.reached === null) this.reached = this.trialT;
+      this.hold = inside ? this.hold + dt : Math.max(0, this.hold - dt * 1.5);
+      if (this.hold >= 1.2 || this.trialT >= 12) {
+        const ok = this.hold >= 1.2;
+        this.trials.push({ target: c, ok, reach: this.reached, total: this.trialT, half });
+        if (ok) { this.smallest = this.smallest === null ? half : Math.min(this.smallest, half); this.half = Math.max(0.05, half * 0.85); }
+        else this.half = Math.min(0.24, half * 1.25);
+        const p = this.arcPoint(c, 300);
+        if (ok) { sfx.good(); burst(p.x, p.y, "#3ddc84", 22); } else sfx.miss();
+        this.i++; this.newTrial();
+        if (this.i >= this.order.length) stopGame(false);
+      }
+      return [x, c, inside ? 1 : 0, this.i];
+    },
+    arcPoint(v, r) { const a = Math.PI * (1.5 + v * 0.42); return { x: CW / 2 + Math.cos(a) * r, y: CH * 0.86 + Math.sin(a) * r }; },
+    draw() {
+      const g = ctx.createRadialGradient(CW / 2, CH, 50, CW / 2, CH, CH * 1.2);
+      g.addColorStop(0, "#1c2a44"); g.addColorStop(1, "#0b0f18");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
+      const cx = CW / 2, cy = CH * 0.86, R = 470;
+      const ang = (v) => Math.PI * (1.5 + v * 0.42);
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#2b3444"; ctx.lineWidth = 70; ctx.beginPath(); ctx.arc(cx, cy, R, ang(-1), ang(1)); ctx.stroke();
+      for (let v = -1; v <= 1.001; v += 0.25) {  // ticks
+        const a = ang(v); ctx.strokeStyle = v === 0 ? "#fff" : "#55607a"; ctx.lineWidth = v === 0 ? 6 : 3;
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * (R - 55), cy + Math.sin(a) * (R - 55)); ctx.lineTo(cx + Math.cos(a) * (R - 38), cy + Math.sin(a) * (R - 38)); ctx.stroke();
+      }
+      if (this.i < this.order.length && this.wait <= 0) {
+        const c = this.order[this.i];
+        const h = this.half;
+        ctx.strokeStyle = "#1e7a46"; ctx.lineWidth = 70; ctx.beginPath(); ctx.arc(cx, cy, R, ang(c - h), ang(c + h)); ctx.stroke();
+        ctx.strokeStyle = "#3ddc84"; ctx.lineWidth = 16; ctx.beginPath();
+        ctx.arc(cx, cy, R + 52, ang(c - h), ang(c - h) + (ang(c + h) - ang(c - h)) * clamp(this.hold / 1.2, 0, 1)); ctx.stroke();
+      }
+      // the pointer
+      const a = ang(input.x);
+      ctx.strokeStyle = "#2fd3ff"; ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * (R + 20), cy + Math.sin(a) * (R + 20)); ctx.stroke();
+      ctx.fillStyle = "#2fd3ff"; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(cx, cy, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.font = "700 30px system-ui"; ctx.textAlign = "center"; ctx.fillStyle = "#c9d3e3";
+      ctx.fillText(`Target ${Math.min(this.i + 1, this.order.length)} of ${this.order.length}`, CW / 2, 56);
+      ctx.font = "600 24px system-ui"; ctx.fillStyle = "#7f8aa3";
+      ctx.fillText("LEFT", cx - R + 20, cy + 40); ctx.fillText("RIGHT", cx + R - 20, cy + 40);
+      drawParticles();
+    },
+    hud() {
+      const ok = this.trials.filter((t) => t.ok);
+      return [["Hit", `${ok.length} / ${this.trials.length}`], ["Zone", `${Math.round(this.half * 100)}%`]];
+    },
+    result() {
+      const ok = this.trials.filter((t) => t.ok);
+      const side = (s) => ok.filter((t) => Math.sign(t.target) === s);
+      const f = (a) => a.length ? avg(a.map((t) => t.reach)).toFixed(1) + " s" : "-";
+      const stars = (ok.length >= 4 ? 1 : 0) + (ok.length >= 7 ? 1 : 0) + (ok.length >= 10 ? 1 : 0);
+      const zone = this.smallest === null ? "-" : Math.round(this.smallest * 100) + "%";
+      return { summary: `${ok.length} of ${this.trials.length} held, smallest zone ${zone}. Time to reach: left ${f(side(-1))}, right ${f(side(1))}, middle ${f(side(0))}`,
+        stars, held: ok.length, trials: this.trials.length, smallestZone: this.smallest };
+    },
+  },
+};
+const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "-";
+const LEVEL_EVERY = 20;  // seconds per level
+// One push = one step, in 4 directions: past half way gives a step, then relax (under 30%) to get
+// ready for the next. The bigger of left/right and up/down wins. Returns "L", "R", "U", "D" or "".
+function push4(st, x, y) {
+  const ax = Math.abs(x), ay = Math.abs(y);
+  if (st.armed && Math.max(ax, ay) >= 0.5) { st.armed = false; return ax >= ay ? (x > 0 ? "R" : "L") : (y > 0 ? "D" : "U"); }
+  if (!st.armed && ax < 0.3 && ay < 0.3) st.armed = true;
+  return "";
+}
+function drawPad4(cx, cy, st) {  // a small 4-way pad showing the push and whether it's ready
+  ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.arc(cx, cy, 52, 0, Math.PI * 2); ctx.fill();
+  const on = (d) => (d === "R" && input.x > 0.3) || (d === "L" && input.x < -0.3) || (d === "D" && input.y > 0.3) || (d === "U" && input.y < -0.3);
+  for (const [d, dx, dy] of [["U", 0, -1], ["D", 0, 1], ["L", -1, 0], ["R", 1, 0]]) {
+    ctx.fillStyle = on(d) ? "#2fd3ff" : "#55607a";
+    ctx.beginPath(); ctx.moveTo(cx + dx * 40, cy + dy * 40);
+    ctx.lineTo(cx + dx * 18 + dy * 14, cy + dy * 18 + dx * 14); ctx.lineTo(cx + dx * 18 - dy * 14, cy + dy * 18 - dx * 14); ctx.fill();
+  }
+  ctx.fillStyle = st.armed ? "#3ddc84" : "#ffb020"; ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
+}
+function levelAt(t) { return Math.min(8, 1 + Math.floor(t / LEVEL_EVERY)); }
+let banner = { text: "", until: 0 };
+function showBanner(text) { banner = { text, until: performance.now() + 1600 }; [660, 880, 1100].forEach((f, i) => tone(f, 120, "square", 0.05, i * 0.09)); }
+const avg = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+
+// ======================================================================
+// Tabs, picking and running a game
+// ======================================================================
+let currentTab = "play";
+let game = games[selected] || games.kart;
+function showTab(name) {
+  if (game.running) stopGame(true);
+  currentTab = name;
+  document.querySelectorAll("#tabs button[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+  for (const t of ["play", "check", "results"]) $("tab-" + t).classList.toggle("hidden", t !== name);
+  if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  if (name === "results") renderRuns();
+}
+document.querySelectorAll("#tabs button[data-tab]").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+function pick(name) {
+  if (game.running) stopGame(true);
+  selected = name; store.set("game", name);
+  game = games[name];
+  document.querySelectorAll(".pick").forEach((b) => b.classList.toggle("on", b.dataset.game === name));
+  $("modeWrap").classList.toggle("hidden", !game.usesMode && name !== "kart");
+  $("popWrap").classList.toggle("hidden", name !== "bubbles");
+  $("dur").parentElement.classList.toggle("hidden", !!game.fixedLength);
+  showModeHelp();
+  game.reset();
+  $("ovTag").textContent = document.querySelector(`.pick[data-game="${name}"]`).dataset.tag;
+  $("ovTitle").textContent = game.title;
+  $("ovText").textContent = game.text;
+  $("ovStars").innerHTML = "";
+  $("startBtn").textContent = "Start";
+  $("overlay").classList.remove("hidden");
+}
+document.querySelectorAll(".pick").forEach((b) => (b.onclick = () => pick(b.dataset.game)));
+
+let samples = [], runStart = 0, lastSample = 0, countdown = 0, lastCount = -1;
+function startGame() {
+  try { actx = actx || new AudioContext(); actx.resume(); } catch {}
+  game.reset();
+  particles.length = 0;
+  game.running = true;
+  game.elapsed = 0;
+  game.length = Number($("dur").value);
+  samples = [];
+  countdown = 3.2; lastCount = -1;
+  $("overlay").classList.add("hidden");
+}
+function stopGame(aborted) {
+  if (!game.running) return;
+  game.running = false;
+  const r = game.result();
+  const run = { when: new Date().toISOString(), who: $("who").value || "", game: game.title, seconds: Math.round(game.elapsed), aborted,
+    input: input.source + (input.invert ? " (swapped)" : "") + (input.pad ? " - " + input.pad.id.slice(0, 40) : ""),
+    speed: $("speed").selectedOptions[0].text, mode: game === games.kart || game.usesMode ? $("mode").selectedOptions[0].text : game === games.bubbles ? "pop by " + $("pop").value : "", ...r };
+  const runs = store.get("runs", []);
+  runs.unshift(run);
+  store.set("runs", runs.slice(0, 300));
+  store.set("lastSamples", { header: game.header, rows: samples.slice(0, 20000), run });
+  $("ovTitle").textContent = aborted ? "Stopped" : ["Good try!", "Well done!", "Great driving!", "Brilliant!"][r.stars];
+  $("ovStars").innerHTML = aborted ? "" : [0, 1, 2].map((i) => `<span class="${i < r.stars ? "" : "off"}">&#9733;</span>`).join("");
+  $("ovText").textContent = r.summary;
+  $("startBtn").textContent = "Play again";
+  $("overlay").classList.remove("hidden");
+  if (!aborted) sfx.end();
+}
+
+// ======================================================================
+// Check page
+// ======================================================================
+function setMeter(el, v) {
+  const fill = el.querySelector(".fill");
+  fill.style.left = (v < 0 ? 50 + v * 50 : 50) + "%"; fill.style.width = Math.abs(v) * 50 + "%";
+  fill.style.background = Math.abs(v) > 0.98 ? "var(--warn)" : "var(--accent)";
+}
+function drawCheck() {
+  $("wheelG").setAttribute("transform", `rotate(${input.x * 120})`);
+  $("checkRead").textContent = Math.abs(input.x) < 0.02 ? "Centre" : (input.x < 0 ? "Left " : "Right ") + Math.round(Math.abs(input.x) * 100) + "%";
+  setMeter($("checkMeter"), input.x);
+  setMeter($("checkMeterY"), input.y);
+  $("checkBtn").style.color = input.btn ? "var(--good)" : "";
+  $("checkBtn").textContent = input.btn ? "BUTTON" : "button";
+  if (!$("setupDetails").open) return;
+  const pad = input.pad, axes = $("axes"), btns = $("buttons");
+  if (!pad) { axes.innerHTML = ""; btns.innerHTML = ""; return; }
+  if (axes.children.length !== pad.axes.length)
+    axes.innerHTML = pad.axes.map((_, i) => `<div class="axis"><div>Input ${i + 1} <span></span></div><div class="meter"><div class="fill"></div><div class="mid"></div></div></div>`).join("");
+  pad.axes.forEach((v, i) => { const a = axes.children[i]; a.querySelector("span").textContent = v.toFixed(2); setMeter(a.querySelector(".meter"), clamp(v, -1, 1)); });
+  if (btns.children.length !== pad.buttons.length) btns.innerHTML = pad.buttons.map((_, i) => `<span>${i + 1}</span>`).join("");
+  pad.buttons.forEach((b, i) => btns.children[i].classList.toggle("down", b.pressed));
+}
+
+// ======================================================================
+// Main loop
+// ======================================================================
+let lastT = performance.now(), padRefresh = 0;
+function frame(t) {
+  const dt = Math.min(0.05, (t - lastT) / 1000);
+  lastT = t;
+  readInput();
+  if (t - padRefresh > 1500) { padRefresh = t; if (!input.pad || pads().length !== $("padSel").options.length) refreshPadLists(); }
+  if (currentTab === "check") drawCheck();
+  if (currentTab === "play") tick(dt, t);
+  requestAnimationFrame(frame);
+}
+function tick(dt, t) {
+  stepParticles(dt);
+  if (game.running && countdown > 0) {
+    countdown -= dt;
+    const n = Math.ceil(countdown - 0.2);
+    if (n !== lastCount) { lastCount = n; sfx.count(n > 0 ? n : 0); }
+    if (countdown <= 0) runStart = t;
+  } else if (game.running) {
+    const vals = game.step(dt, input.x, Number($("speed").value));
+    input.btnEdge = false;
+    game.elapsed += dt;
+    if (t - lastSample >= 33) { lastSample = t; samples.push([((t - runStart) / 1000).toFixed(3), ...vals.map((v) => typeof v === "number" ? +(+v).toFixed(3) : v)]); }
+    if (!game.fixedLength && game.elapsed >= game.length) stopGame(false);
+  }
+  game.draw();
+  // HUD
+  if (game.running || game.elapsed) {
+    game.hud().forEach(([k, v], i) => hudBox(20 + i * 216, 20, k, v));
+    if (!game.fixedLength) hudBox(CW - 20, 20, "Time left", fmt(Math.max(0, (game.length || 0) - (game.elapsed || 0))), "right");
+  }
+  if (game.running && t < banner.until) {
+    ctx.font = "900 96px system-ui"; ctx.textAlign = "center"; ctx.lineWidth = 10; ctx.strokeStyle = "rgba(0,0,0,.5)";
+    ctx.fillStyle = "#ffd23f"; ctx.strokeText(banner.text, CW / 2, CH * 0.36); ctx.fillText(banner.text, CW / 2, CH * 0.36);
+  }
+  if (game.running && countdown > 0) {
+    const n = Math.ceil(countdown - 0.2);
+    ctx.font = "900 180px system-ui"; ctx.textAlign = "center"; ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = 10;
+    const s = n > 0 ? String(n) : "GO!";
+    ctx.strokeText(s, CW / 2, CH / 2 + 60); ctx.fillText(s, CW / 2, CH / 2 + 60);
+  }
+}
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+// ======================================================================
+// Results
+// ======================================================================
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function renderRuns() {
+  const runs = store.get("runs", []);
+  $("runRows").innerHTML = runs.length ? runs.map((r) => `<tr><td>${esc(new Date(r.when).toLocaleString("en-GB"))}</td><td>${esc(r.who)}</td>
+    <td>${esc(r.game)}${r.mode ? " (" + esc(r.mode) + ")" : ""}</td><td>${r.seconds} s${r.aborted ? " (stopped)" : ""}</td>
+    <td>${esc(r.summary)}</td><td style="color:var(--gold)">${r.aborted ? "" : "&#9733;".repeat(r.stars || 0)}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="dim">No games yet.</td></tr>`;
+}
+function csvCell(v) { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
+function download(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("csvRuns").onclick = () => {
+  const runs = store.get("runs", []);
+  const cols = ["when", "who", "game", "mode", "speed", "seconds", "aborted", "stars", "summary", "onRoad", "coins", "coinsSeen", "caught", "missed", "bees", "cones", "moves", "hits", "walls", "bounces", "mazes", "steps", "bumps", "found", "wrong", "efficiency", "popped", "escaped", "held", "trials", "smallestZone", "level", "score", "input"];
+  download(`xplus-results-${new Date().toISOString().slice(0, 10)}.csv`, [cols.join(","), ...runs.map((r) => cols.map((c) => csvCell(r[c])).join(","))].join("\n"));
+};
+$("csvSamples").onclick = () => {
+  const s = store.get("lastSamples", null);
+  if (!s) return;
+  download(`xplus-detail-${s.run.game.replace(/\s+/g, "-").toLowerCase()}-${s.run.when.slice(0, 19).replace(/:/g, "")}.csv`,
+    [`# ${s.run.game} ${s.run.when} ${s.run.who} ${s.run.input}`, s.header.join(","), ...s.rows.map((r) => r.map(csvCell).join(","))].join("\n"));
+};
+$("clearRuns").onclick = () => { if (confirmClear()) { store.set("runs", []); renderRuns(); } };
+function confirmClear() { const b = $("clearRuns"); if (b.dataset.sure) { delete b.dataset.sure; b.textContent = "Clear"; return true; }
+  b.dataset.sure = "1"; b.textContent = "Click again to clear"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Clear"; }, 3000); return false; }
+$("startBtn").onclick = startGame;
+
+refreshPadLists();
+pick(selected);
+{ const h = location.hash.slice(1); if (["play", "check", "results"].includes(h)) showTab(h); }  // from the help page's menu
+requestAnimationFrame(frame);
+
+// ======================================================================
+// Self-test (index.html?selftest): plays each game with a made-up steering signal, stepping
+// the games directly, and writes the results into the page. ?demo=kart|catch|targets instead
+// leaves that game mid-play on screen (for screenshots). For checking changes to this page.
+// ======================================================================
+const qs = new URLSearchParams(location.search);
+if (qs.has("selftest") || qs.has("demo")) {
+  const out = [];
+  const savedRuns = store.get("runs", []);
+  const names = qs.has("demo") ? [qs.get("demo")] : ["kart", "bricks", "catch", "targets", "maze", "menu", "bubbles"];
+  try {
+    for (const name of names) {
+      pick(name);
+      startGame();
+      countdown = 0;
+      const dt = 1 / 60, demo = qs.has("demo");
+      const frames = demo ? 60 * 45 : 60 * 70;  // the demo reaches level 3
+      for (let i = 0; i < frames && game.running; i++) {
+        let x;
+        if (name === "kart") {  // a decent driver: aim for the next coin, stay on the road
+          const g = games.kart, seg = g.road.segs[Math.floor(g.pos / SEG) % g.road.segs.length];
+          const aim = 0.62 * Math.sin((seg.i + 4) / 23) + 0.2 * Math.sin((seg.i + 4) / 7.3);
+          x = $("mode").value === "easy" ? aim / 1.1 : clamp((aim - g.x) * 4 + seg.curve * 0.22, -1, 1);
+        } else if (name === "bricks") {  // keep the bat under the ball
+          const g = games.bricks;
+          x = $("mode").value === "easy" ? clamp((g.bx - CW / 2) / (CW / 2 - 120), -1, 1) : clamp((g.bx - g.batX) / 120, -1, 1);
+          input.y = 0;
+        } else if (name === "maze") {  // the shortest way, one push at a time
+          const g = games.maze, d = g.armed ? g.nextStep() : "";
+          x = d === "R" ? 1 : d === "L" ? -1 : 0; input.y = d === "D" ? 1 : d === "U" ? -1 : 0;
+        } else if (name === "menu") {  // step towards the target, then press
+          const g = games.menu, c = g.cur % g.cols, r = Math.floor(g.cur / g.cols), tc = g.target % g.cols, tr = Math.floor(g.target / g.cols);
+          x = 0; input.y = 0; input.btnEdge = false;
+          if (g.armed && tc !== c) x = Math.sign(tc - c);
+          else if (g.armed && tr !== r) input.y = Math.sign(tr - r);
+          else if (g.cur === g.target && g.armed && i % 20 === 0) input.btnEdge = true;
+        } else if (name === "bubbles") {  // steer the pointer at the highest bubble
+          const g = games.bubbles, b = g.bubbles.slice().sort((a, c) => Math.hypot(a.x - g.px, a.y - g.py) - Math.hypot(c.x - g.px, c.y - g.py))[0];
+          x = b ? clamp((b.x - g.px) / 150, -1, 1) : 0; input.y = b ? clamp((b.y - g.py) / 150, -1, 1) : 0;
+        } else if (name === "catch") {  // aim at the lowest fruit; relax between pushes
+          const g = games.catch, f = g.items.filter((it) => !it.done && it.kind !== "bee").sort((a, b) => b.y - a.y)[0];
+          const want = f ? f.slot : 1;
+          x = g.armed && want !== g.slot ? Math.sign(want - g.slot) : 0;
+        }
+        else { const c = game.order[game.i] ?? 0; x = c + (Math.random() - 0.5) * 0.05; }
+        input.x = x;
+        stepParticles(dt);
+        game.step(dt, x, 1);
+        input.btnEdge = false;
+        game.elapsed += dt;
+        if (!game.fixedLength && game.elapsed >= game.length) stopGame(false);
+        if (i % 30 === 0 || demo) game.draw();
+      }
+      if (demo) { game.draw(); game.hud().forEach(([k, v], i) => hudBox(20 + i * 216, 20, k, v)); break; }
+      if (game.running) stopGame(true);
+      out.push(name + ": " + $("ovText").textContent + " | stars " + game.result().stars);
+    }
+    if (!qs.has("demo")) out.push("PASS");
+  } catch (e) { out.push("FAIL " + e + "\n" + e.stack); }
+  store.set("runs", savedRuns);
+  if (qs.has("demo")) { game.running = false; $("overlay").classList.add("hidden"); tick = () => {}; }
+  const pre = document.createElement("pre");
+  pre.id = "selftest"; pre.textContent = out.join("\n");
+  if (out.length) document.body.prepend(pre);
+}
+</script>
+</body>
+</html>
