@@ -7,3 +7,6 @@ build/
 # the project plan and session notes stay on this PC only
 XPlus.md
 .vscode/
+
+# the Fusion script's step log
+build.log

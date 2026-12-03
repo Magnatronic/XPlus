@@ -22,7 +22,12 @@ Mounting: the grips, remote and key base have a hole underneath for a 1/4"-20 he
 (mountD x mountDepth), the camera thread that mounting arms use. Check your insert's hole size.
 Sizes from M5Stack: StickS3 48 x 24 x 15 mm, Unit Joystick2 40 x 24 x 23.9, Unit Key 40 x 24 x 24.3.
 Print one tray first and check the fit; `fit` is the clearance each side.
+
+It asks which holders to make (all by default) and shows its progress; Cancel stops it and keeps what's
+made. Each step goes in build.log next to this script, so a slow or stuck step can be found.
 """
+import os
+import time
 import traceback
 
 import adsk.core
@@ -103,6 +108,11 @@ app = adsk.core.Application.get()
 ui = app.userInterface
 design = None
 warnings = []
+progress = None
+log = None
+count = 0
+part = ""
+started = 0.0
 VI = adsk.core.ValueInput.createByString
 NEW = adsk.fusion.FeatureOperations.NewBodyFeatureOperation
 JOIN = adsk.fusion.FeatureOperations.JoinFeatureOperation
@@ -111,6 +121,26 @@ CUT = adsk.fusion.FeatureOperations.CutFeatureOperation
 
 def P(x, y, z=0.0):
     return adsk.core.Point3D.create(x, y, z)
+
+
+class Cancelled(Exception):
+    pass
+
+
+def step(what):
+    """Called after each feature: the log, the progress dialog, and a chance for Fusion to redraw or cancel."""
+    global count
+    count += 1
+    t = time.time() - started
+    if log:
+        log.write(f"{t:7.1f} s  {part}: {count} {what}\n")
+        log.flush()
+    if progress:
+        progress.message = f"{part}: {count} features, {t:.0f} s"
+        progress.progressValue = count % 100
+        adsk.doEvents()
+        if progress.wasCancelled:
+            raise Cancelled()
 
 
 def ev(expr):
@@ -139,8 +169,9 @@ def axes(sk):
     return h, v
 
 
-def rect_sketch(comp, w, d, z):
+def rect_sketch(comp, w, d, z="0 mm"):
     sk = comp.sketches.add(plane_at(comp, z))
+    sk.isComputeDeferred = True
     W, D = ev(w), ev(d)
     h, v = axes(sk)
     rect = sk.sketchCurves.sketchLines.addTwoPointRectangle(P(-W / 2, -D / 2), P(W / 2, D / 2))
@@ -155,10 +186,11 @@ def rect_sketch(comp, w, d, z):
     dims.addDistanceDimension(ver.startSketchPoint, ver.endSketchPoint,
                               adsk.fusion.DimensionOrientations.VerticalDimensionOrientation,
                               P(W / 2 + 0.5, 0)).parameter.expression = d
+    sk.isComputeDeferred = False
     return sk
 
 
-def circle_sketch(comp, dia, z):
+def circle_sketch(comp, dia, z="0 mm"):
     sk = comp.sketches.add(plane_at(comp, z))
     c = sk.sketchCurves.sketchCircles.addByCenterRadius(sk.originPoint, ev(dia) / 2)
     sk.sketchDimensions.addDiameterDimension(c, P(ev(dia), 0)).parameter.expression = dia
@@ -181,15 +213,24 @@ def ellipse_sketch(comp, wx, wy, z):
     return sk
 
 
-def extrude(comp, sk, h):
-    return comp.features.extrudeFeatures.addSimple(sk.profiles.item(0), VI(h), NEW).bodies.item(0)
+def extrude(comp, sk, h, z="0 mm"):
+    """Extrude a sketch's profile up h, starting z above its plane (no construction plane needed)."""
+    inp = comp.features.extrudeFeatures.createInput(sk.profiles.item(0), NEW)
+    inp.setDistanceExtent(False, VI(h))
+    if z not in ("0", "0 mm"):
+        inp.startExtent = adsk.fusion.OffsetStartDefinition.create(VI(z))
+    body = comp.features.extrudeFeatures.add(inp).bodies.item(0)
+    step("extrude")
+    return body
 
 
 def loft(comp, sk1, sk2):
     inp = comp.features.loftFeatures.createInput(NEW)
     inp.loftSections.add(sk1.profiles.item(0))
     inp.loftSections.add(sk2.profiles.item(0))
-    return comp.features.loftFeatures.add(inp).bodies.item(0)
+    body = comp.features.loftFeatures.add(inp).bodies.item(0)
+    step("loft")
+    return body
 
 
 def fillet(comp, edges, r, what):
@@ -203,6 +244,9 @@ def fillet(comp, edges, r, what):
         except AttributeError:
             inp.addConstantRadiusEdgeSet(edges, VI(r), True)
         comp.features.filletFeatures.add(inp)
+        step("fillet")
+    except Cancelled:
+        raise
     except Exception:
         warnings.append(f"{comp.name}: couldn't round {what}")
 
@@ -229,7 +273,7 @@ def round_top(comp, body, r):
 
 def box(comp, w, d, h, z="0 mm", x=None, y=None, r=None):
     """A box w x d, centred on the Z axis (then moved by x, y), from z up h; r rounds its corners."""
-    b = extrude(comp, rect_sketch(comp, w, d, z), h)
+    b = extrude(comp, rect_sketch(comp, w, d), h, z)
     if r:
         round_vertical(comp, b, r)
     if x or y:
@@ -238,7 +282,7 @@ def box(comp, w, d, h, z="0 mm", x=None, y=None, r=None):
 
 
 def cyl(comp, dia, h, z="0 mm", x=None, y=None):
-    b = extrude(comp, circle_sketch(comp, dia, z), h)
+    b = extrude(comp, circle_sketch(comp, dia), h, z)
     if x or y:
         move(comp, b, x or "0 mm", y or "0 mm")
     return b
@@ -252,7 +296,9 @@ def side_cyl(comp, dia, length, along):
     sk.sketchDimensions.addDiameterDimension(c, P(ev(dia), 0)).parameter.expression = dia
     inp = comp.features.extrudeFeatures.createInput(sk.profiles.item(0), NEW)
     inp.setSymmetricExtent(VI(length), True)  # True: `length` is the whole length
-    return comp.features.extrudeFeatures.add(inp).bodies.item(0)
+    body = comp.features.extrudeFeatures.add(inp).bodies.item(0)
+    step("side cylinder")
+    return body
 
 
 def move(comp, body, x="0 mm", y="0 mm", z="0 mm"):
@@ -261,6 +307,7 @@ def move(comp, body, x="0 mm", y="0 mm", z="0 mm"):
     inp = comp.features.moveFeatures.createInput2(coll)
     inp.defineAsTranslateXYZ(VI(x), VI(y), VI(z), True)
     comp.features.moveFeatures.add(inp)
+    step("move")
 
 
 def tilt_x(comp, bodies, angle):
@@ -278,6 +325,7 @@ def tilt_x(comp, bodies, angle):
             inp = comp.features.moveFeatures.createInput2(coll)
             inp.defineAsRotate(axis, VI(angle))
             comp.features.moveFeatures.add(inp)
+            step("tilt")
             return True
         except Exception:
             pass
@@ -293,6 +341,7 @@ def combine(comp, target, tools, op):
     inp.operation = op
     inp.isKeepToolBodies = False
     comp.features.combineFeatures.add(inp)
+    step("combine")
 
 
 def new_component(name, x_cm):
@@ -466,16 +515,9 @@ def big_cap(comp):
 
 
 def run(context):
-    global design
+    global design, progress, log, part, started, count
+    warnings.clear()
     try:
-        doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType)
-        design = adsk.fusion.Design.cast(app.activeProduct)
-        design.designType = adsk.fusion.DesignTypes.ParametricDesignType
-        doc.name = "XPlus holders"
-        for p in PARAMS:
-            name, expr, comment = p[:3]
-            unit = p[3] if len(p) > 3 else "mm"
-            design.userParameters.add(name, VI(expr), unit, comment)
         steps = [
             ("Strap plate", lambda c: plate(c, "strapW", "strapT", "strapSide", "armR", "armDip", "strapFloor")),
             ("Head plate", lambda c: plate(c, "headW", "headT", "headSide", "headR", "headDip", "headFloor")),
@@ -485,18 +527,77 @@ def run(context):
             ("Key base", key_base),
             ("Big cap", big_cap),
         ]
-        failed = []
-        for i, (name, make) in enumerate(steps):
+        menu = "\n".join(f"{i + 1}  {n}" for i, (n, _) in enumerate(steps))
+        r = ui.inputBox("Which holders? all, or numbers such as 1 3 5\n\n" + menu, "XPlus holders", "all")
+        text, cancelled = (r[0], r[1]) if isinstance(r, (list, tuple)) else (r, False)
+        if cancelled:
+            return
+        text = (text or "").strip().lower()
+        if text and text != "all":
+            pick = {int(t) for t in text.replace(",", " ").split() if t.isdigit()}
+            chosen = [(i, st) for i, st in enumerate(steps) if i + 1 in pick]
+        else:
+            chosen = list(enumerate(steps))
+        if not chosen:
+            ui.messageBox("No holders picked.")
+            return
+
+        doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType)
+        design = adsk.fusion.Design.cast(app.activeProduct)
+        design.designType = adsk.fusion.DesignTypes.ParametricDesignType
+        doc.name = "XPlus holders"
+        for p in PARAMS:
+            name, expr, comment = p[:3]
+            unit = p[3] if len(p) > 3 else "mm"
+            design.userParameters.add(name, VI(expr), unit, comment)
+
+        try:
+            log = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "build.log"), "w")
+        except Exception:
+            log = None
+        progress = ui.createProgressDialog()
+        progress.isCancelButtonShown = True
+        progress.show("XPlus holders", "Starting", 0, 100, 0)
+        adsk.doEvents()
+        started = time.time()
+        failed, made, stopped = [], [], False
+        timeline = design.timeline
+        for i, (name, make) in chosen:
+            part, count = name, 0
+            first = timeline.count
             try:
                 make(new_component(name, i * 11.0))  # 110 mm apart
+                made.append(f"{name} ({count} steps)")
+            except Cancelled:
+                stopped = True
             except Exception:
                 failed.append(f"{name}:\n{traceback.format_exc()}")
+            try:  # one timeline group per holder keeps the timeline readable
+                if timeline.count - 1 > first:
+                    timeline.timelineGroups.add(first, timeline.count - 1).name = name
+            except Exception:
+                pass
+            if stopped:
+                break
+        took = time.time() - started
+        progress.hide()
+        if log:
+            log.write(f"done in {took:.0f} s\n")
+            log.close()
         app.activeViewport.fit()
-        msg = "XPlus holders made. Modify > Change Parameters to adjust; right-click a body > Save As Mesh for an STL."
+        msg = f"Made in {took:.0f} s: " + (", ".join(made) or "nothing") + "."
+        if stopped:
+            msg += f"\n\nCancelled during {part}; the timeline keeps what was made."
+        msg += "\n\nModify > Change Parameters to adjust; right-click a body > Save As Mesh for an STL."
         if warnings:
             msg += "\n\nNotes:\n" + "\n".join(warnings)
         if failed:
             msg += "\n\nThese failed (the others are fine):\n" + "\n".join(failed)
         ui.messageBox(msg)
     except Exception:
+        if progress:
+            progress.hide()
         ui.messageBox("XPlus holders failed:\n" + traceback.format_exc())
+    finally:
+        if log and not log.closed:
+            log.close()
