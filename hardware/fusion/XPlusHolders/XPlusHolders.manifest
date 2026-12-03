@@ -1,0 +1,10 @@
+{
+  "autodeskProduct": "Fusion360",
+  "type": "script",
+  "author": "XPlus",
+  "description": {
+    "": "XPlus holders: StickS3 strap and headband plates, a hand grip for a Joystick2 or Unit Key, a desk base and a big cap for the Key. Fully parametric (Change Parameters)."
+  },
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}
