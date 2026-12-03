@@ -30,7 +30,7 @@ PARAMS = [
     ("wall", "2 mm", "lip thickness"),
     ("lip", "3 mm", "StickS3 lip height (keeps its side buttons clear)"),
     ("unitLip", "7 mm", "Joystick2 / Key lip height"),
-    ("floorT", "4 mm", "floor under the StickS3"),
+    ("floorT", "5 mm", "floor under the StickS3 (more than the hollow underneath + magT, or the pocket breaks through)"),
     ("stickL", "48 mm", "StickS3 length"),
     ("stickW", "24 mm", "StickS3 width"),
     ("unitL", "40 mm", "Joystick2 / Unit Key length"),
