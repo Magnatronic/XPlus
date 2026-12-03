@@ -161,12 +161,15 @@ def move(comp, body, x="0 mm", y="0 mm", z="0 mm"):
     comp.features.moveFeatures.add(inp)
 
 
-def turn(comp, body, axis, angle):
-    coll = adsk.core.ObjectCollection.create()
-    coll.add(body)
-    inp = comp.features.moveFeatures.createInput2(coll)
-    inp.defineAsRotate(axis, VI(angle))
-    comp.features.moveFeatures.add(inp)
+def side_cyl(comp, dia, length, along):
+    """A cylinder lying along X or Y, centred on the origin (extruded both ways from a side plane)."""
+    plane = comp.yZConstructionPlane if along == "x" else comp.xZConstructionPlane
+    sk = comp.sketches.add(plane)
+    c = sk.sketchCurves.sketchCircles.addByCenterRadius(sk.originPoint, ev(dia) / 2)
+    sk.sketchDimensions.addDiameterDimension(c, P(ev(dia), 0)).parameter.expression = dia
+    inp = comp.features.extrudeFeatures.createInput(sk.profiles.item(0), NEW)
+    inp.setSymmetricExtent(VI(length), True)  # True: `length` is the whole length
+    return comp.features.extrudeFeatures.add(inp).bodies.item(0)
 
 
 def combine(comp, target, tools, op):
@@ -224,16 +227,14 @@ def grip(comp):
         box(comp, "stickW + 2 * fit", "lip + 1 mm", "stickL + 2 * fit", "gripStickZ + wall", y=back),
         box(comp, "stickW + 2 * fit - 6 mm", "lip + 1 mm", "trayL + 2 mm", "gripStickZ - 1 mm", y=back),
     ], CUT)
-    # magnet pocket in the back: a cylinder turned to lie along Y, centred on the back face
-    mag = cyl(comp, "magD", "2 * magT", "-magT")
-    turn(comp, mag, comp.xConstructionAxis, "90 deg")
+    # magnet pocket in the back: a cylinder along Y, centred on the back face
+    mag = side_cyl(comp, "magD", "2 * magT", "y")
     move(comp, mag, "0 mm", "-(gripD / 2 - 2 mm)", "gripStickZ + trayL / 2")
     # cable groove down the side from the unit, and finger grooves on the front
     groove = box(comp, "6 mm", "6 mm", "60 mm", "gripH - 40 mm", x="topL / 2 - 1 mm")
     fingers = []
     for i in range(3):
-        f = cyl(comp, "2 * fingerR", "gripD + 4 mm", "-(gripD / 2 + 2 mm)")
-        turn(comp, f, comp.yConstructionAxis, "90 deg")
+        f = side_cyl(comp, "2 * fingerR", "gripD + 4 mm", "x")
         move(comp, f, "0 mm", "gripD / 2 + fingerR - 2 mm", f"fingerZ + {i} * fingerPitch")
         fingers.append(f)
     combine(comp, body, [mag, groove] + fingers, CUT)
