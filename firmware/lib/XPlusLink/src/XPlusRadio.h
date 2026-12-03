@@ -176,17 +176,32 @@ private:
 };
 
 // ---------------------------------------------------------------------------------------------
-// Receiver side: keeps the newest 'G' and 'S' from its sensor.
+// Receiver side: remembers up to MAX_SENSORS sensors (a watch and a StickS3, say) and follows one
+// at a time, keeping the newest 'G', 'M' and 'S' from it. It changes to another known sensor when
+// the one it follows has gone quiet (LOST_MS), or at once when a known sensor asks to pair again
+// (the sensor's own Pair, no need for P on the receiver). Pairing a new sensor adds it, and the
+// oldest is dropped when the list is full.
 class ReceiverLink {
 public:
+  static constexpr int MAX_SENSORS = 4;
+
   bool begin(int8_t txQuarterDbm = 60) {
     self = this;
     prefs_.begin("xlink", false);
-    haveSensor_ = prefs_.getBytes("sensor", sensor_, 6) == 6;
+    uint8_t buf[6 * MAX_SENSORS];
+    const size_t n = prefs_.getBytes("sensors", buf, sizeof(buf));
+    if (n >= 6 && n % 6 == 0) {
+      count_s_ = n / 6;
+      memcpy(list_, buf, n);
+    } else if (prefs_.getBytes("sensor", buf, 6) == 6) {  // one sensor, from before 1.6
+      memcpy(list_[0], buf, 6);
+      count_s_ = 1;
+    }
+    active_ = 0;
     radioOk_ = startRadio(txQuarterDbm);
     if (!radioOk_) return false;
     esp_now_register_recv_cb(onRecv);
-    if (haveSensor_) addPeer(sensor_);
+    for (int i = 0; i < count_s_; i++) addPeer(list_[i]);
     return true;
   }
 
@@ -200,7 +215,7 @@ public:
       memcpy(m, askMac_, 6);
       asked_ = false;
       portEXIT_CRITICAL(&lock_);
-      if (pairing() || (haveSensor_ && !memcmp(m, sensor_, 6))) pairWith(m);
+      if (pairing() || find(m) >= 0) pairWith(m);
     }
     // packets per second, over the last second
     if (now - rateAt_ >= 1000) {
@@ -239,32 +254,65 @@ public:
     dx = mdx_; dy = mdy_; mdx_ = 0; mdy_ = 0;
     portEXIT_CRITICAL(&lock_);
   }
-  // The sensor has sent Follow movement at some point (the XPlus watch does; a StickS3 doesn't).
+  // The sensor followed now has sent Follow movement (the XPlus watch and StickS3 do).
   bool sendsMouse() const { return mouseAt_ != 0; }
-  bool pairing() const { return !haveSensor_ || pairUntil_; }
+  bool pairing() const { return count_s_ == 0 || pairUntil_; }
   uint32_t pairingLeftMs() const { return pairUntil_ ? pairUntil_ - millis() : 0; }
-  bool paired() const { return haveSensor_; }
+  bool paired() const { return count_s_ > 0; }
   bool radioOk() const { return radioOk_; }
   uint32_t rate() const { return rate_; }
   uint32_t packets() const { return count_; }
   uint32_t asksHeard() const { return asks_; }
-  String sensorText() const { return haveSensor_ ? macText(sensor_) : String(""); }
+  int sensorCount() const { return count_s_; }
+  // The sensor followed now, and all of them ("a, b").
+  String sensorText() const { return count_s_ ? macText(list_[active_]) : String(""); }
+  String sensorsText() const {
+    String s;
+    for (int i = 0; i < count_s_; i++) { if (i) s += ", "; s += macText(list_[i]); }
+    return s;
+  }
   void forget() {
-    if (haveSensor_) esp_now_del_peer(sensor_);
-    haveSensor_ = false;
+    for (int i = 0; i < count_s_; i++) esp_now_del_peer(list_[i]);
+    count_s_ = 0;
+    active_ = 0;
+    prefs_.remove("sensors");
     prefs_.remove("sensor");
   }
 
 private:
+  int find(const uint8_t* m) const {
+    for (int i = 0; i < count_s_; i++) if (!memcmp(list_[i], m, 6)) return i;
+    return -1;
+  }
+  void follow(int i) {  // (with lock_ held, or from the Wi-Fi task)
+    if (i == active_) return;
+    active_ = i;
+    packet_ = centred();
+    at_ = 0;
+    mdx_ = mdy_ = 0;
+    mouseAt_ = 0;
+    statusAt_ = 0;
+  }
   void pairWith(const uint8_t* m) {
-    if (haveSensor_ && memcmp(sensor_, m, 6)) esp_now_del_peer(sensor_);
-    memcpy(sensor_, m, 6);
-    haveSensor_ = true;
+    int i = find(m);
+    if (i < 0) {  // a new sensor: add it, dropping the oldest if the list is full
+      if (count_s_ == MAX_SENSORS) {
+        esp_now_del_peer(list_[0]);
+        memmove(list_[0], list_[1], 6 * (MAX_SENSORS - 1));
+        count_s_--;
+      }
+      memcpy(list_[count_s_], m, 6);
+      i = count_s_++;
+      prefs_.putBytes("sensors", list_, 6 * count_s_);
+      prefs_.remove("sensor");
+      addPeer(m);
+    }
+    portENTER_CRITICAL(&lock_);
+    follow(i);
+    portEXIT_CRITICAL(&lock_);
     pairUntil_ = 0;
-    prefs_.putBytes("sensor", sensor_, 6);
-    addPeer(sensor_);
     GamePacket a = centred(MAGIC_ANSWER);
-    for (int i = 0; i < 3; i++) { esp_now_send(sensor_, (const uint8_t*)&a, sizeof(a)); delay(20); }
+    for (int k = 0; k < 3; k++) { esp_now_send(m, (const uint8_t*)&a, sizeof(a)); delay(20); }
   }
 
   static inline ReceiverLink* self = nullptr;
@@ -278,8 +326,13 @@ private:
       }
       return;
     }
-    if (!self->haveSensor_ || memcmp(info->src_addr, self->sensor_, 6)) return;
+    const int i = self->find(info->src_addr);
+    if (i < 0) return;
     portENTER_CRITICAL(&self->lock_);
+    if (i != self->active_) {  // another known sensor: follow it only if this one has gone quiet
+      if (self->count_ && millis() - self->at_ < LOST_MS) { portEXIT_CRITICAL(&self->lock_); return; }
+      self->follow(i);
+    }
     if (len == sizeof(GamePacket) && data[0] == MAGIC_GAME) {
       memcpy(&self->packet_, data, sizeof(GamePacket));
       self->at_ = millis();
@@ -300,8 +353,8 @@ private:
 
   Preferences prefs_;
   bool radioOk_ = false;
-  volatile bool haveSensor_ = false;
-  uint8_t sensor_[6] = {};
+  uint8_t list_[MAX_SENSORS][6] = {};
+  volatile int count_s_ = 0, active_ = 0;
   uint32_t pairUntil_ = 0;
   portMUX_TYPE lock_ = portMUX_INITIALIZER_UNLOCKED;
   GamePacket packet_ = centred();

@@ -23,7 +23,7 @@ Every sensor sends the same `XPlusLink` packets, so any sensor works with any re
 | `firmware/CardputerDongle` | Cardputer ADV receiver: an Xbox gamepad for the XAC, or a PC mouse (M); status screen, staff keys |
 | `firmware/WatchSensor` | Waveshare ESP32-S3-Touch-AMOLED-2.06 watch as a steering sensor (also sends Follow mouse movement); SIMTEST = on-device motion self-test |
 | `firmware/StickSensor` | M5Stack StickS3 as a steering sensor, like the watch with two buttons; a Unit Joystick2 on Grove can steer, a Unit Key is a button |
-| `hardware/fusion/XPlusHolders` | 3D-printed holders, a parametric Fusion 360 script (Scripts and Add-Ins → + → this folder → Run; then Change Parameters): StickS3 strap and headband plates, a hand grip for a unit, a remote (StickS3 and Key end to end), a desk base and a big cap for the Key |
+| `hardware/fusion/XPlusHolders` | 3D-printed holders, a parametric Fusion 360 script (Scripts and Add-Ins → + → this folder → Run; then Change Parameters): StickS3 strap and headband plates, two hand grips for a unit (on top, or in line with the StickS3), a remote (StickS3 and Key end to end), a desk base and a big cap for the Key |
 | `web/index.html` | Practice page: seven games, a steering check, CSV results. Open it in Chrome or Edge |
 | `web/help.html` | Help for staff: start a session, something's wrong, a printable key card, then more detail and set-up (collapsed) |
 | `tools/xp.ps1` | Set up, build, flash, monitor |
@@ -61,7 +61,16 @@ with.
 
 The full guide is `web/help.html` (also linked from the practice page). In short:
 
-**Pairing (once):** on the Cardputer press **P**; on the watch *Settings → page 2 → Pair* (or hold its side button 6 s).
+**Pairing (once):** on the Cardputer press **P**; on the watch *Settings → page 2 → Pair* (or hold its side button 6 s);
+on the StickS3 hold B for Settings, then the *Pair* row. The Cardputer remembers up to 4 sensors and follows whichever
+is talking; if two are on it keeps the one it has until that goes quiet, and a known sensor's own Pair swaps to it at once.
+
+**The StickS3:** A (front) press = pause/go, hold 2 s = calibrate; B (side) press = Centre, hold 1 s = Settings
+(A change, B next, hold B done). The watch's settings, plus *Front button* (A as a gamepad button when held in the
+hand) and *Unit button*. On its Grove port (plug in before switching on): a Unit Key is a gamepad button; a Unit
+Joystick2 can steer (*Steer with: Joystick*). Both at once: the Key on the Hat header (GND pin 1, 5V pin 15, key G5
+pin 2, light G6 pin 6), not a Grove hub (the Key would block the Joystick's I2C). To flash it the first time (or if
+an upload can't find it), hold its power button while plugging in USB, flash, then switch it off and on.
 The Cardputer shows **Live** when packets arrive.
 
 **The watch:** choose *Worn on* (wrist or arm, head, leg or foot, body, held in hand) and *Directions* (left/right or 4),
@@ -80,7 +89,8 @@ freeze on click (0.3 s), double-click help, dwell time and area, separate left/r
 Seven games (Kart Road, Bat and Bricks, Fruit Catch, Target Practice, Maze, Menu Trainer, Bubble Pop), Check steering,
 Results (CSV). `index.html?selftest` plays every game automatically; `?demo=<game>` leaves one on screen.
 
-**Checks after changing firmware:** watch `.\tools\cmd.ps1 COM15 -Wait 3500 SIMTEST` (motion maths, 22 checks);
+**Checks after changing firmware:** watch `.\tools\cmd.ps1 COM15 -Wait 3500 SIMTEST` (motion maths, 22 checks;
+the StickS3 runs the same checks on its own port);
 receiver `.\tools\joytest.ps1 COM11` (gamepad through Windows) and `.\tools\mousetest.ps1 COM11` (mouse and every click helper, through a made-up sensor; clicks land
 only in its own test window);
 through the Adaptive Controller `.\tools\xactest.ps1` (XInput) while pressing T on the Cardputer.

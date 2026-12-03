@@ -20,7 +20,8 @@
 //   I      invert left/right
 //   O      output: left stick / d-pad / both
 //   T      test: sweeps the stick left and right by itself (no sensor needed)
-//   P      pair: for 30 s the next sensor that asks becomes this receiver's sensor
+//   P      pair: for 30 s a new sensor that asks is added (up to 4 are remembered: it follows the one
+//          that's talking, and a known sensor's own Pair switches to it at once)
 //   M      mode: Xbox gamepad / PC mouse (press twice; it restarts)
 //   D      PC mouse: dwell click time (Off, 0.8 ... 3 s)
 //   F      PC mouse style: Follow (the pointer moves as the sensor moves) or Joystick
@@ -50,7 +51,7 @@
 
 using namespace xlink;
 
-static const char* FW_VERSION = "1.5.1";
+static const char* FW_VERSION = "1.6.0";
 
 // ---- the USB device: an Xbox gamepad or a PC mouse ----
 // USB starts before setup() (CDC On Boot) and the core adds a HID device when its object is made,
@@ -464,12 +465,12 @@ void handleSerial() {
   if (cmd == "INFO") {
     StatusPacket s;
     const bool st = radio.status(s);
-    Serial.printf("@INFO {\"receiver\":\"cardputer\",\"fw\":\"%s\",\"mac\":\"%s\",\"sensor\":\"%s\",\"pairing\":%s,"
+    Serial.printf("@INFO {\"receiver\":\"cardputer\",\"fw\":\"%s\",\"mac\":\"%s\",\"sensor\":\"%s\",\"sensors\":\"%s\",\"pairing\":%s,"
                   "\"radio\":%s,\"live\":%s,\"rate\":%lu,\"packets\":%lu,\"asks\":%lu,\"name\":\"%s\",\"battery\":%d,"
                   "\"paused\":%s,\"steerOnly\":%s,\"gain\":%d,\"invert\":%s,\"output\":%d,\"x\":%d,\"y\":%d,\"hat\":%d,"
                   "\"buttons\":%u,\"ownBattery\":%d,\"screen\":\"%dx%d r%d\",\"mode\":\"%s\",\"dwell\":%s,\"dwellClicks\":%lu,\"follow\":%s,"
                   "\"holdPaused\":%s,\"clutching\":%s,\"clicks\":%lu",
-                  FW_VERSION, ownMac().c_str(), radio.sensorText().c_str(), radio.pairing() ? "true" : "false",
+                  FW_VERSION, ownMac().c_str(), radio.sensorText().c_str(), radio.sensorsText().c_str(), radio.pairing() ? "true" : "false",
                   radioOk ? "true" : "false", live ? "true" : "false", (unsigned long)radio.rate(),
                   (unsigned long)radio.packets(), (unsigned long)radio.asksHeard(), st ? s.name : "",
                   st ? s.battery : -1, paused ? "true" : "false", set.steerOnly ? "true" : "false",
@@ -693,7 +694,7 @@ void drawScreen() {
   uint16_t msgCol = C_YELLOW;
   if (now - lastKeyAt < 2000) msg = lastKey;
   else if (!mouse && ignoredYAt && now - ignoredYAt < 1500) msg = "Up/down ignored: S for 4 ways";
-  else if (mouse && set.follow && live && !radio.sendsMouse()) msg = "Follow needs the XPlus watch";
+  else if (mouse && set.follow && live && !radio.sendsMouse()) msg = "Follow needs an XPlus sensor";
   if (msg.length()) {
     screen.fillRect(0, H - 20, W, 20, TFT_BLACK);
     screen.setFont(&fonts::FreeSansBold9pt7b);

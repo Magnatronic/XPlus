@@ -3,6 +3,7 @@
 // Full steering at), the same radio (XPlusLink) and the same worn-position check. Light enough for a
 // headband or a strap.
 //
+// The screen dims after a minute without a button press.
 // Buttons (no touch screen):
 //   A (front)  press = pause / go, hold 2 s = calibrate. If Front button is set to a gamepad button,
 //              A is that button instead (calibrate from Settings).
@@ -33,7 +34,7 @@
 
 using namespace xlink;
 
-static const char* FW_VERSION = "1.0.0";
+static const char* FW_VERSION = "1.0.1";
 
 SensorLink radio;
 MotionSteer steer;
@@ -395,6 +396,14 @@ void menuChange() {
 }
 
 volatile bool frontPressed = false;  // A held, when it's a gamepad button
+// The screen dims after a minute without a button press, to save the battery; a press brightens it.
+uint32_t lastPressAt = 0;
+void handleBrightness() {
+  static int level = -1;
+  const int want = millis() - lastPressAt < 60000 ? 120 : 25;
+  if (want != level) { M5.Display.setBrightness(want); level = want; }
+}
+
 void handleButtons() {
   static uint32_t aAt = 0, bAt = 0;
   static bool aUsed = false, bUsed = false;
@@ -402,6 +411,7 @@ void handleButtons() {
   auto& B = M5.BtnB;
   const bool aGame = scr == SCR_MAIN && frontButton() != 0;
   frontPressed = aGame && A.isPressed() && !paused;
+  if (A.isPressed() || B.isPressed()) lastPressAt = millis();
   if (A.wasPressed()) { aAt = millis(); aUsed = false; }
   if (B.wasPressed()) { bAt = millis(); bUsed = false; }
 
@@ -632,6 +642,7 @@ void loop() {
   }
 
   handleButtons();
+  handleBrightness();
   handleSerial();
   updateLight();
   static uint32_t lastDraw = 0;
