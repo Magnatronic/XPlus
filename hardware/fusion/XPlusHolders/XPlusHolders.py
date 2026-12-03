@@ -17,8 +17,9 @@ Holders (print in PLA or PETG, 0.2 mm layers, no supports; the grips stand uprig
                  underneath with a ridge that pinches the fabric. Print it standing on one end, so
                  the tongue bends along its layers and doesn't snap
   Band saddle    StickS3 on a rolled-up Buff worn as a headband: a rounded channel underneath that the
-                 roll snaps into, its hooks wrapping past the roll's middle. Measure the roll as worn
-                 (bandH top to bottom, bandT out from the head). Print it standing on one end
+                 roll sits in, closed behind by a thin back plate that slides in from one end (a Buff
+                 is a closed loop, so it can't be threaded). Measure the roll as worn (bandH top to
+                 bottom, bandT out from the head). Print the saddle standing on one end, the back flat
 
 Holding the StickS3 securely: its magnetic back on one or two discs (magD x magT; magPitch > 0 makes
 two pockets that far apart), corner posts with small snap lips over its top edges (snap; 0 = none),
@@ -114,8 +115,10 @@ PARAMS = [
     # band saddle
     ("bandH", "22 mm", "rolled band's height, top to bottom, as worn"),
     ("bandT", "12 mm", "rolled band's thickness, out from the head (no more than bandH)"),
-    ("saddleWall", "2.5 mm", "band saddle's hook thickness"),
-    ("saddleDepth", "bandT * 0.85", "how far the hooks reach back towards the head (more = holds tighter)"),
+    ("saddleWall", "2.5 mm", "band saddle's side walls, outside the back plate's grooves"),
+    ("backT", "1.6 mm", "sliding back plate thickness (against the head)"),
+    ("backSlot", "1.5 mm", "how far the back plate's edges sit in the side grooves"),
+    ("backLip", "1.2 mm", "lip under the back plate's edges"),
     ("saddleFloor", "magT + 1.2 mm", "plate thickness under the StickS3"),
     # big cap
     ("capD", "30 mm", "cap diameter"),
@@ -570,18 +573,31 @@ def buff_clip(comp):
 
 
 def band_saddle(comp):
-    """The StickS3 tray on a saddle for a rolled band: under the plate, a channel the shape of the roll
-    (a rounded slot bandH x bandT, running along the band) with a hook above and below that wrap past
-    the roll's middle, so it snaps on. The StickS3 lies along the band, screen out."""
+    """The StickS3 tray on a saddle for a rolled band. Under the plate, a channel the shape of the roll
+    (a rounded slot bandH x bandT, running along the band), closed behind by a separate thin back plate
+    that slides in from one end along grooves in the side walls, so the saddle clamps round the roll
+    without threading it. The StickS3 lies along the band, screen out; the back plate is against the head.
+    The fabric pushes the back plate onto the groove lips, and that friction keeps it in."""
     body = box(comp, "trayL", "trayW", "saddleFloor", r="edgeR")
     joins, cuts = stick_flat(comp, "0 mm", "saddleFloor")
-    joins.append(box(comp, "trayL", "bandH + 2 * saddleWall", "saddleDepth + 0.5 mm", "-saddleDepth", r="edgeR"))
+    bottom = "-(bandT + backT + fit + backLip)"
+    joins.append(box(comp, "trayL", "bandH + 2 * (backSlot + saddleWall)", "bandT + backT + fit + backLip + 0.5 mm",
+                     bottom, r="edgeR"))
     combine(comp, body, joins, JOIN)
     channel = box(comp, "trayL + 2 mm", "bandH", "bandT", "-bandT")
     round_along_x(comp, channel, "bandT / 2 - 0.01 mm", "the channel (it's square instead)")
-    cuts.append(channel)
+    cuts += [
+        channel,
+        box(comp, "trayL + 2 mm", "bandH + 2 * backSlot", "backT + fit", "-(bandT + backT + fit)"),  # the grooves
+        box(comp, "trayL + 2 mm", "bandH", "backLip + 1 mm", f"{bottom} - 1 mm"),  # open between the lips
+    ]
     combine(comp, body, cuts, CUT)
-    round_along_x(comp, body, "0.8 mm", "the hook tips", lowest=True)
+    round_along_x(comp, body, "0.8 mm", "the lips", lowest=True)
+    # the back plate, printed flat beside the saddle
+    back = box(comp, "trayL - 0.5 mm", "bandH + 2 * backSlot - 2 * fit", "backT", r="1 mm",
+               y="-(trayW / 2 + bandH / 2 + backSlot + 8 mm)")
+    back.name = "Back plate (slides in)"
+    body.name = "Saddle"
 
 
 def run(context):
