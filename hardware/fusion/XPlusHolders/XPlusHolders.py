@@ -99,11 +99,11 @@ PARAMS = [
     ("fingerPitch", "21 mm", "finger groove spacing"),
     # remote
     ("remL", "trayL + topL + 2 mm", "remote length: StickS3 and unit end to end"),
-    ("remT", "mountDepth + 2 mm", "remote floor"),
+    ("remT", "mountDepth + 3 mm", "remote floor (2 mm above the insert hole, so pressing the insert in doesn't melt through)"),
     # key base
     ("keyBaseL", "84 mm", "desk base length"),
     ("keyBaseW", "64 mm", "desk base width"),
-    ("keyBaseT", "mountDepth + 2 mm", "desk base thickness"),
+    ("keyBaseT", "mountDepth + 3 mm", "desk base thickness (2 mm above the insert hole)"),
     ("footD", "10.5 mm", "rubber foot recess diameter"),
     # buff clip
     ("clipT", "2.2 mm", "buff clip tongue thickness (thinner = springier)"),
@@ -505,7 +505,7 @@ def grip(comp, along="x"):
         f = side_cyl(comp, "2 * fingerR", "gripD + 4 mm", "x")
         move(comp, f, "0 mm", "gripDy / 2 + fingerR - 2 mm", f"fingerZ + {i} * fingerPitch")
         cuts.append(f)
-    cuts.append(box(comp, "lanyardW", "gripDy + 2 * flare + 2 mm", "lanyardT", "mountDepth + 1.5 mm", r="lanyardT / 2 - 0.01 mm"))
+    cuts.append(box(comp, "lanyardW", "gripDy + 2 * flare + 2 mm", "lanyardT", "mountDepth + 3 mm", r="lanyardT / 2 - 0.01 mm"))
     cuts.append(cyl(comp, "mountD", "mountDepth + 1 mm", "-1 mm"))
     combine(comp, body, cuts, CUT)
 
@@ -585,7 +585,7 @@ def band_saddle(comp):
                      bottom, r="edgeR"))
     combine(comp, body, joins, JOIN)
     channel = box(comp, "trayL + 2 mm", "bandH", "bandT", "-bandT")
-    round_along_x(comp, channel, "bandT / 2 - 0.01 mm", "the channel (it's square instead)")
+    round_along_x(comp, channel, "bandT / 2 - 0.2 mm", "the channel (it's square instead)")
     cuts += [
         channel,
         box(comp, "trayL + 2 mm", "bandH + 2 * backSlot", "backT + fit", "-(bandT + backT + fit)"),  # the grooves
