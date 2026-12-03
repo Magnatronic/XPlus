@@ -19,7 +19,7 @@ $env:ARDUINO_LIBRARY_ENABLE_UNSAFE_INSTALL = "true"
 $CORE = "esp32:esp32@3.3.12"
 # Pinned library versions. Change one only on purpose, then rebuild and retest everything.
 $LIBS = @("M5Unified@0.3.1", "M5GFX@0.3.1", "M5Cardputer@1.1.1",
-          "GFX Library for Arduino@1.7.0", "SensorLib@0.5.2", "XPowersLib@0.3.3")
+          "GFX Library for Arduino@1.7.0", "SensorLib@0.5.2", "XPowersLib@0.3.3", "VL53L1X@1.3.1")
 $SKETCHES = @("CardputerDongle", "WatchSensor", "StickSensor")
 
 function Setup {

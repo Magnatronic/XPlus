@@ -16,9 +16,13 @@
 //                               Its light shows the state.
 //   Unit Key (G10 key, G9 LED)  a gamepad button (Unit button): boost in a game, click in PC mouse.
 //                               Its light shows the state.
-//   Both at once: a Grove hub won't do (the Key would block the Joystick's I2C). Put the Joystick2 on
-//   Grove and wire the Key to the Hat header: GND pin 1, 5V pin 15, key G5 (pin 2), light G6 (pin 6).
-// Serial (115200): INFO (JSON), CAL, ZERO, PAIR, FORGET, PAUSE 1|0, STREAM 1|0, IMU, JOY, SIMTEST
+//   Unit ToF4M (VL53L1X, I2C 0x29)  "Steer with: Distance" steers by how far away something is, e.g.
+//                               a knee moving side to side, the sensor fixed beside it. Calibrate:
+//                               keep still (the middle), move left and hold, move right and hold.
+//                               Steadiness smooths it; dead zone, Response and Full steering at apply.
+//   With the Joystick2 or the ToF4M, a Key can't share Grove (through a hub its key and light pins are
+//   the I2C wires). Wire it to the Hat header: GND pin 1, 5V pin 15, key G5 (pin 2), light G6 (pin 6).
+// Serial (115200): INFO (JSON), CAL, ZERO, PAIR, FORGET, PAUSE 1|0, STREAM 1|0, IMU, JOY, TOF, SIMTEST
 //
 // Build: tools/xp.ps1 build StickSensor (sketch.yaml has the board settings).
 
@@ -27,6 +31,7 @@
 #include <Preferences.h>
 #include <esp_task_wdt.h>
 #include <atomic>
+#include <VL53L1X.h>
 #include <XPlusLink.h>
 #include <XPlusRadio.h>
 #include <MotionSteer.h>
@@ -34,7 +39,7 @@
 
 using namespace xlink;
 
-static const char* FW_VERSION = "1.0.1";
+static const char* FW_VERSION = "1.1.0";
 
 SensorLink radio;
 MotionSteer steer;
@@ -59,11 +64,11 @@ static const uint16_t C_BG = 0x0000, C_CARD = 0x18E3, C_TEXT = 0xFFFF, C_DIM = 0
                       C_ACCENT = 0x2E9F, C_GREEN = 0x3EF0, C_GREEN_DK = 0x12C6, C_AMBER = 0xFD84, C_AMBER_DK = 0x6A20,
                       C_RED = 0xFA6B, C_RED_DK = 0x7884, C_BLUE_DK = 0x11EF;
 
-// ============================== Grove: Unit Joystick2 or Unit Key ==============================
+// ============================== Grove: Unit Joystick2, Unit ToF4M or Unit Key ==============================
 static const uint8_t JOY_ADDR = 0x63;
 static const int PIN_KEY = 10, PIN_LED = 9;  // Unit Key: key on G10, its SK6812 light on G9
 static const int HAT_KEY = 5, HAT_LED = 6;  // with a Joystick2 on Grove: a Unit Key wired to the Hat header (pins 2 and 6)
-enum Grove : uint8_t { GROVE_KEY, GROVE_JOY };  // nothing plugged in looks like a Key that's never pressed
+enum Grove : uint8_t { GROVE_KEY, GROVE_JOY, GROVE_TOF };  // nothing plugged in looks like a Key that's never pressed
 Grove grove = GROVE_KEY;
 uint8_t joyIdleBtn = 0;              // the Joystick2's button register when not pressed (read at start-up)
 volatile bool unitPressed = false;   // the Key, or the Joystick2's button
@@ -72,6 +77,38 @@ float joyCx = 32768, joyCy = 32768;  // centre (raw 16-bit)
 float joyL = 20000, joyR = 20000, joyU = 20000, joyD = 20000;  // range each way (grows as it's pushed further)
 volatile uint16_t joyRawX = 0, joyRawY = 0;
 bool joyCentreNext = false;
+
+// Unit ToF4M: distance in mm, smoothed; the calibration maps it to -1..1.
+static const uint8_t TOF_ADDR = 0x29;
+VL53L1X tof;
+volatile uint16_t tofRaw = 0;          // the last reading, mm
+volatile uint8_t tofStatus = 255;      // its range status (0 = valid)
+volatile float tofMm = 0;              // smoothed, valid readings only
+volatile uint32_t tofSeenAt = 0;       // millis() of the last valid reading
+float tofSmoothS = 0.08f;              // smoothing time, from Steadiness
+struct TofCal { uint8_t version, valid; float mid, left, right; };  // mm
+TofCal tofCal = {1, 0, 0, 0, 0};
+bool tofFresh() { return tofSeenAt && millis() - tofSeenAt < 500; }
+// -1 (left) .. 1 (right); 0 when nothing's seen, so a lost target stops steering.
+float tofX() {
+  if (!tofCal.valid || !tofFresh()) return 0;
+  const float off = tofMm - tofCal.mid, l = tofCal.left - tofCal.mid, r = tofCal.right - tofCal.mid;
+  const float x = off * l > 0 ? -off / l : off * r > 0 ? off / r : 0;
+  return constrain(x, -1.0f, 1.0f);
+}
+void tofRead() {
+  static uint8_t n = 0;
+  if (++n % 4) return;  // ~60 Hz; it measures every 20 ms
+  if (!tof.dataReady()) return;
+  const uint16_t mm = tof.read(false);
+  tofRaw = mm;
+  tofStatus = tof.ranging_data.range_status;
+  if (tofStatus != VL53L1X::RangeValid) return;
+  const uint32_t now = millis();
+  const float dt = (now - tofSeenAt) / 1000.0f;
+  tofMm = !tofSeenAt || dt > 0.5f ? mm : tofMm + (mm - tofMm) * dt / (tofSmoothS + dt);
+  tofSeenAt = now ? now : 1;
+}
 
 bool joyRead(uint8_t reg, uint8_t* b, size_t n) {
   Wire.beginTransmission(JOY_ADDR);
@@ -99,6 +136,20 @@ void groveBegin() {
     pinMode(HAT_KEY, INPUT_PULLUP);
     return;
   }
+  Wire.beginTransmission(TOF_ADDR);
+  if (Wire.endTransmission() == 0) {
+    Wire.setClock(400000);
+    tof.setBus(&Wire);
+    tof.setTimeout(100);
+    if (tof.init()) {
+      tof.setDistanceMode(VL53L1X::Short);  // up to ~1.3 m, steadier in daylight
+      tof.setMeasurementTimingBudget(20000);
+      tof.startContinuous(20);
+      grove = GROVE_TOF;
+      pinMode(HAT_KEY, INPUT_PULLUP);
+      return;
+    }
+  }
   Wire.end();
   grove = GROVE_KEY;
   pinMode(PIN_KEY, INPUT_PULLUP);
@@ -106,6 +157,7 @@ void groveBegin() {
 // Called from the sensor task (with the lock held).
 void groveRead() {
   if (grove == GROVE_KEY) { unitPressed = digitalRead(PIN_KEY) == LOW; return; }
+  if (grove == GROVE_TOF) { tofRead(); unitPressed = digitalRead(HAT_KEY) == LOW; return; }
   static uint8_t n = 0;
   uint8_t b[4];
   if (joyRead(0x00, b, 4)) {
@@ -149,7 +201,7 @@ struct Setting {
 enum SetId { S_WORN, S_INPUT, S_DIRS, S_STEADY, S_DEAD, S_CURVE, S_REACH, S_FRONT, S_UNIT, N_SETTINGS };
 Setting SETTINGS[N_SETTINGS] = {
   {"Worn on", "sets good starting values", WORN, 5, "worn", 0, 0},
-  {"Steer with", "the Joystick unit, or movement", INPUTS, 2, "input", 1, 1},
+  {"Steer with", "the unit, or movement", INPUTS, 2, "input", 1, 1},
   {"Directions", "4 = up and down too", DIRS, 2, "dirs", 0, 0},
   {"Steadiness", "less wobble when still", STEADY, 4, "steady", 1, 1},
   {"Dead zone", "ignored middle area", DEAD, 5, "dead", 2, 2},
@@ -172,13 +224,16 @@ int rows[N_SETTINGS + 3], nRows = 0;
 
 bool fourWay() { return SETTINGS[S_DIRS].idx == 1; }
 bool joystickSteers() { return grove == GROVE_JOY && SETTINGS[S_INPUT].idx == 1; }
+bool tofSteers() { return grove == GROVE_TOF && SETTINGS[S_INPUT].idx == 1; }
+bool unitSteers() { return joystickSteers() || tofSteers(); }
+const char* inputName() { return joystickSteers() ? "joystick" : tofSteers() ? "distance" : "motion"; }
 uint8_t frontButton() { return SETTINGS[S_FRONT].idx; }  // 0 = pause / go
 uint8_t unitButton() { return SETTINGS[S_UNIT].idx; }    // 0 = off
 
 void buildRows() {
   nRows = 0;
   rows[nRows++] = R_CAL;
-  for (int i = 0; i < N_SETTINGS; i++) if (i != S_INPUT || grove == GROVE_JOY) rows[nRows++] = i;
+  for (int i = 0; i < N_SETTINGS; i++) if (i != S_INPUT || grove != GROVE_KEY) rows[nRows++] = i;
   rows[nRows++] = R_PAIR;
   rows[nRows++] = R_DONE;
 }
@@ -192,6 +247,8 @@ void applySettings() {
   static const float FSMOOTH[] = {0.03f, 0.06f, 0.12f, 0.20f}, FSTEADY[] = {1.0f, 2.0f, 3.5f, 6.0f};
   steer.set.followSmoothS = FSMOOTH[SETTINGS[S_STEADY].idx];
   steer.set.followSteadyDps = FSTEADY[SETTINGS[S_STEADY].idx];
+  static const float TSMOOTH[] = {0.04f, 0.08f, 0.15f, 0.25f};
+  tofSmoothS = TSMOOTH[SETTINGS[S_STEADY].idx];
 }
 void loadAll() {
   for (auto& s : SETTINGS) s.idx = min<uint8_t>(prefs.getUChar(s.key, s.def), s.count - 1);
@@ -201,6 +258,8 @@ void loadAll() {
   V3 g;
   if (prefs.getBytes("restg", &g, sizeof(g)) == sizeof(g)) steer.setRestGravity(g);
   else wornDeg = -2;
+  TofCal t;
+  if (prefs.getBytes("tofcal", &t, sizeof(t)) == sizeof(t) && t.version == 1) tofCal = t;
 }
 void saveSetting(int i) {
   prefs.putUChar(SETTINGS[i].key, SETTINGS[i].idx);
@@ -228,9 +287,18 @@ uint32_t resultUntil = 0, noteUntil = 0;
 String noteText;
 void note(const String& s) { noteText = s; noteUntil = millis() + 1800; }
 
-bool steeringReady() { return joystickSteers() || steer.cal.valid; }
-float outX() { return joystickSteers() ? steer.shaped(joyX) : steer.outX(); }
-float outY() { return joystickSteers() ? steer.shaped(joyY) : steer.outY(); }
+bool steeringReady() { return joystickSteers() || (tofSteers() ? tofCal.valid : steer.cal.valid); }
+float outX() { return joystickSteers() ? steer.shaped(joyX) : tofSteers() ? steer.shaped(tofX()) : steer.outX(); }
+float outY() { return joystickSteers() ? steer.shaped(joyY) : tofSteers() ? 0 : steer.outY(); }
+
+// ---- Distance calibration: keep still (the middle), move left and hold, move right and hold ----
+enum TofStep : uint8_t { TC_OFF, TC_REST, TC_LEFT, TC_RIGHT };
+TofStep tofStep = TC_OFF;
+static const uint32_t TC_MS[] = {0, 2000, 3500, 3500};
+uint32_t tofStepAt = 0;
+float tofAcc = 0, tofExt = 0;
+uint32_t tofN = 0;
+TofCal tofNew;
 
 void pill(int x, int y, const String& s, uint16_t bg, uint16_t fg) {
   canvas.setFont(&fonts::FreeSansBold9pt7b);
@@ -289,14 +357,15 @@ void drawMain() {
     const int half = bw / 2, len = (int)(fabsf(x) * (half - 2));
     if (len > 0) canvas.fillRect(x < 0 ? bx + half - len : bx + half, by + 2, len, bh - 4, paused ? C_DIM : C_ACCENT);
     canvas.drawFastVLine(bx + half, by - 3, bh + 6, C_TEXT);
-    if (!joystickSteers()) {  // the movement itself, as a small triangle
+    if (!unitSteers()) {  // the movement itself, as a small triangle
       const int tx = bx + half + (int)(constrain(steer.rawX(), -1.2f, 1.2f) / 1.2f * (half - 4));
       canvas.fillTriangle(tx, by + bh + 3, tx - 5, by + bh + 11, tx + 5, by + bh + 11, C_DIM);
     }
   }
   if ((int32_t)(noteUntil - millis()) > 0) footer(noteText, C_ACCENT);
+  else if (tofSteers() && !tofFresh()) footer("Distance: nothing seen", C_AMBER);
   else if (wornMoved) footer("Worn differently: calibrate?", C_AMBER);
-  else footer(String(joystickSteers() ? "Joystick  " : "") + (frontButton() ? "B centre  hold B settings" : "A pause  B centre"));
+  else footer(String(joystickSteers() ? "Joystick  " : tofSteers() ? "Distance  " : "") + (frontButton() ? "B centre  hold B settings" : "A pause  B centre"));
   (void)H;
 }
 void drawMenu() {
@@ -315,6 +384,7 @@ void drawMenu() {
   else if (r == R_PAIR) { label = "Pair"; value = radio.pairing() ? "Pairing..." : "Start"; help = "P on the Cardputer first"; }
   else if (r == R_DONE) { label = "Done"; value = "Back"; help = "A: back to steering"; }
   else { label = SETTINGS[r].label; value = SETTINGS[r].choices[SETTINGS[r].idx].name; help = SETTINGS[r].help; }
+  if (r == S_INPUT && SETTINGS[r].idx == 1) value = grove == GROVE_TOF ? "Distance" : "Joystick";
   canvas.setTextDatum(middle_center);
   canvas.setFont(&fonts::FreeSans9pt7b);
   canvas.setTextColor(C_DIM);
@@ -330,6 +400,23 @@ void drawMenu() {
 void drawCal() {
   const int W = canvas.width();
   String big, small;
+  if (tofStep != TC_OFF) {
+    big = tofStep == TC_REST ? "Keep still" : tofStep == TC_LEFT ? "Move LEFT" : "Move RIGHT";
+    small = (tofStep == TC_REST ? String("this is the middle") : String("and hold")) + "   " +
+            (tofFresh() ? String((int)tofMm) + " mm" : String("nothing seen"));
+    canvas.setTextDatum(middle_center);
+    canvas.setFont(&fonts::FreeSansBold18pt7b);
+    canvas.setTextColor(C_ACCENT);
+    canvas.drawString(big, W / 2, 38);
+    canvas.setFont(&fonts::FreeSans9pt7b);
+    canvas.setTextColor(tofFresh() ? C_DIM : C_AMBER);
+    canvas.drawString(small, W / 2, 72);
+    const float prog = min(1.0f, (millis() - tofStepAt) / (float)TC_MS[tofStep]);
+    canvas.drawRoundRect(20, 88, W - 40, 10, 5, C_LINE);
+    canvas.fillRoundRect(20, 88, (int)((W - 40) * prog), 10, 5, C_ACCENT);
+    footer("B: cancel");
+    return;
+  }
   switch (steer.step()) {
     case MotionSteer::REST: big = "Keep still"; small = "this is the middle"; break;
     case MotionSteer::LEFT: big = steer.waitingForMiddle() ? "Back to middle" : "Move LEFT"; small = "as far as is comfortable"; break;
@@ -375,14 +462,72 @@ void drawScreen() {
 }
 
 // ============================== actions and buttons ==============================
+void startTofCal() {
+  tofStep = TC_REST;
+  tofStepAt = millis();
+  tofAcc = 0;
+  tofN = 0;
+  scr = SCR_CAL;
+}
+void finishTofCal(const char* fail) {
+  tofStep = TC_OFF;
+  resultOk = !fail;
+  resultText2 = "";
+  if (fail) resultText = fail;
+  else {
+    tofCal = tofNew;
+    tofCal.valid = 1;
+    prefs.putBytes("tofcal", &tofCal, sizeof(tofCal));
+    resultText = "Left " + String((int)fabsf(tofCal.left - tofCal.mid)) + "   Right " + String((int)fabsf(tofCal.right - tofCal.mid)) + " mm";
+    resultText2 = "middle at " + String((int)tofCal.mid) + " mm";
+  }
+  scr = SCR_RESULT;
+  resultUntil = millis() + 2800;
+}
+// Called from loop() (lock held). Each step lasts TC_MS; readings come from the sensor task.
+void tofCalStep() {
+  if (tofStep == TC_OFF) return;
+  const uint32_t t = millis() - tofStepAt;
+  if (tofFresh()) {
+    const float d = tofMm;
+    if (tofStep == TC_REST) { if (t > 500) { tofAcc += d; tofN++; } }
+    else if (tofStep == TC_LEFT) { if (fabsf(d - tofNew.mid) > fabsf(tofExt - tofNew.mid)) tofExt = d; }
+    else if ((d - tofNew.mid) * (tofNew.left - tofNew.mid) < 0 && fabsf(d - tofNew.mid) > fabsf(tofExt - tofNew.mid)) tofExt = d;
+  }
+  if (t < TC_MS[tofStep]) return;
+  if (tofStep == TC_REST) {
+    if (!tofN) { finishTofCal("Nothing seen"); return; }
+    tofNew = {1, 0, tofAcc / tofN, 0, 0};
+    tofExt = tofNew.mid;
+    tofStep = TC_LEFT;
+  } else if (tofStep == TC_LEFT) {
+    tofNew.left = tofExt;
+    tofExt = tofNew.mid;
+    if (fabsf(tofNew.left - tofNew.mid) < 8) { finishTofCal("No movement seen"); return; }
+    tofStep = TC_RIGHT;
+  } else {
+    tofNew.right = tofExt;
+    if (fabsf(tofNew.right - tofNew.mid) < 8) { finishTofCal("Move the other way too"); return; }
+    finishTofCal(nullptr);
+    return;
+  }
+  tofStepAt = millis();
+}
+
 void startCal() {
   if (joystickSteers()) { joyCentreNext = true; note("Joystick centred"); scr = SCR_MAIN; return; }
+  if (tofSteers()) { startTofCal(); return; }
   steer.startCal(fourWay());
   scr = SCR_CAL;
 }
 void centre() {
   if (joystickSteers()) joyCentreNext = true;
-  else steer.centre();
+  else if (tofSteers()) {  // shift the learnt middle and both ends to here
+    if (tofCal.valid && tofFresh()) {
+      const float d = tofMm - tofCal.mid;
+      tofCal.mid += d; tofCal.left += d; tofCal.right += d;
+    }
+  } else steer.centre();
   wornMoved = false;
   note("Centred");
 }
@@ -416,7 +561,7 @@ void handleButtons() {
   if (B.wasPressed()) { bAt = millis(); bUsed = false; }
 
   if (scr == SCR_CAL) {
-    if (B.wasReleased()) { steer.cancelCal(); scr = SCR_MAIN; }
+    if (B.wasReleased()) { steer.cancelCal(); tofStep = TC_OFF; scr = SCR_MAIN; }
     return;
   }
   if (scr == SCR_RESULT) return;
@@ -449,6 +594,7 @@ void updateLight() {
   if (c == last) return;
   last = c;
   if (grove == GROVE_JOY) { joyLight(r, g, b); rgbLedWrite(HAT_LED, r, g, b); }
+  else if (grove == GROVE_TOF) rgbLedWrite(HAT_LED, r, g, b);
   else rgbLedWrite(PIN_LED, r, g, b);
 }
 
@@ -480,7 +626,7 @@ void sensorTask(void*) {
         p.lx = clampAxis(jx);
         if (fourWay()) p.ly = clampAxis(jy); else jy = 0;
       }
-      streamRawX = joystickSteers() ? joyX : steer.rawX();
+      streamRawX = joystickSteers() ? joyX : tofSteers() ? tofX() : steer.rawX();
       streamOutX = outX();
       streamOutY = outY();
     }
@@ -498,7 +644,7 @@ void sensorTask(void*) {
       { Lock l; steer.takeFollow(fx, fy); }
       const bool live = steeringReady() && !paused && !steer.calibrating();
       if (!live) { ax = 0; ay = 0; }
-      else if (joystickSteers()) { ax += jx * 800 * dt; ay += jy * 800 * dt; }
+      else if (unitSteers()) { ax += jx * 800 * dt; ay += jy * 800 * dt; }
       else { ax += fx * 950; ay += fy * 950; }
       if (millis() - lastM >= 10) {
         lastM = millis();
@@ -527,17 +673,20 @@ void handleSerial() {
                   "\"calibrated\":%s,\"fourWayCal\":%s,\"paused\":%s,\"x\":%.3f,\"y\":%.3f,\"rawX\":%.3f,"
                   "\"rangeL\":%.1f,\"rangeR\":%.1f,\"rangeU\":%.1f,\"rangeD\":%.1f,\"worn\":\"%s\",\"dirs\":\"%s\",\"steady\":\"%s\","
                   "\"dead\":%.2f,\"curve\":%.1f,\"full\":%.2f,\"front\":\"%s\",\"unit\":\"%s\",\"unitPressed\":%s,"
-                  "\"sensorHz\":%lu,\"wornDeg\":%.1f,\"wornMoved\":%s}\n",
+                  "\"sensorHz\":%lu,\"wornDeg\":%.1f,\"wornMoved\":%s,"
+                  "\"tofMm\":%.0f,\"tofRaw\":%u,\"tofStatus\":%u,\"tofSeen\":%s,\"tofCal\":[%d,%.0f,%.0f,%.0f]}\n",
                   FW_VERSION, ownMac().c_str(), radio.peerText().c_str(), radio.paired() ? "true" : "false",
                   radio.pairing() ? "true" : "false", radio.linkOk() ? "true" : "false", radio.radioOk() ? "true" : "false",
-                  imuOk ? "true" : "false", grove == GROVE_JOY ? "joystick" : "key", joystickSteers() ? "joystick" : "motion",
+                  imuOk ? "true" : "false", grove == GROVE_JOY ? "joystick" : grove == GROVE_TOF ? "tof" : "key", inputName(),
                   battery <= 100 ? battery : -1, charging ? "true" : "false", steer.cal.valid ? "true" : "false",
                   steer.cal.fourWay ? "true" : "false", paused ? "true" : "false", outX(), outY(), (float)streamRawX,
                   steer.rangeDeg(MotionSteer::LEFT), steer.rangeDeg(MotionSteer::RIGHT), steer.rangeDeg(MotionSteer::UP),
                   steer.rangeDeg(MotionSteer::DOWN), WORN[SETTINGS[S_WORN].idx].name, DIRS[SETTINGS[S_DIRS].idx].name,
                   STEADY[SETTINGS[S_STEADY].idx].name, steer.set.dead, steer.set.curve, steer.set.full,
                   FRONT[frontButton()].name, UNITBTN[unitButton()].name, unitPressed ? "true" : "false",
-                  (unsigned long)sensorHz, wornDeg, wornMoved ? "true" : "false");
+                  (unsigned long)sensorHz, wornDeg, wornMoved ? "true" : "false",
+                  (float)tofMm, (unsigned)tofRaw, (unsigned)tofStatus, tofFresh() ? "true" : "false",
+                  tofCal.valid, tofCal.mid, tofCal.left, tofCal.right);
   } else if (cmd == "IMU") {
     const auto d = M5.Imu.getImuData();
     Serial.printf("@IMU ok=%d a=%.3f %.3f %.3f g=%.2f %.2f %.2f dps\n", imuOk, d.accel.x, d.accel.y, d.accel.z, d.gyro.x, d.gyro.y, d.gyro.z);
@@ -545,6 +694,10 @@ void handleSerial() {
     Serial.printf("@JOY grove=%s raw=%u %u centre=%.0f %.0f x=%.3f y=%.3f pressed=%d range=%.0f %.0f %.0f %.0f\n",
                   grove == GROVE_JOY ? "joystick" : "key", joyRawX, joyRawY, joyCx, joyCy, (float)joyX, (float)joyY,
                   (int)unitPressed, joyL, joyR, joyU, joyD);
+  } else if (cmd == "TOF") {
+    Serial.printf("@TOF grove=%s raw=%u status=%u mm=%.1f seen=%d x=%.3f out=%.3f cal=%d %.0f %.0f %.0f\n",
+                  grove == GROVE_TOF ? "tof" : "none", (unsigned)tofRaw, (unsigned)tofStatus, (float)tofMm, (int)tofFresh(),
+                  tofX(), outX(), tofCal.valid, tofCal.mid, tofCal.left, tofCal.right);
   } else if (cmd == "SIMTEST") { simtest::run(); }
   else if (cmd == "CAL") { startCal(); Serial.println("@OK"); }
   else if (cmd == "ZERO") { centre(); Serial.println("@OK"); }
@@ -618,11 +771,12 @@ void loop() {
     scr = SCR_RESULT;
     resultUntil = millis() + 2800;
   }
+  tofCalStep();
   if (scr == SCR_RESULT && (int32_t)(millis() - resultUntil) >= 0) scr = SCR_MAIN;
 
   // Worn as at the last calibration? Checked once, when it's first still for 1 s after start-up.
   static uint32_t stillSince = 0;
-  if (wornDeg == -1 && steer.cal.valid && !joystickSteers() && millis() > 2000) {
+  if (wornDeg == -1 && steer.cal.valid && !unitSteers() && millis() > 2000) {
     if (!steer.still()) stillSince = 0;
     else if (!stillSince) stillSince = millis();
     else if (millis() - stillSince > 1000) {
