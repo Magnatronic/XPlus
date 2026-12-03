@@ -16,6 +16,9 @@ Holders (print in PLA or PETG, 0.2 mm layers, no supports; the grips stand uprig
   Buff clip      StickS3 clipped onto a Buff (or any fabric headband, hat or collar): a springy tongue
                  underneath with a ridge that pinches the fabric. Print it standing on one end, so
                  the tongue bends along its layers and doesn't snap
+  Band saddle    StickS3 on a rolled-up Buff worn as a headband: a rounded channel underneath that the
+                 roll snaps into, its hooks wrapping past the roll's middle. Measure the roll as worn
+                 (bandH top to bottom, bandT out from the head). Print it standing on one end
 
 Holding the StickS3 securely: its magnetic back on one or two discs (magD x magT; magPitch > 0 makes
 two pockets that far apart), corner posts with small snap lips over its top edges (snap; 0 = none),
@@ -108,6 +111,12 @@ PARAMS = [
     ("clipL", "34 mm", "tongue width along the band"),
     ("clipSpine", "3 mm", "the clip's closed edge"),
     ("buffFloor", "magT + 1.2 mm", "plate thickness under the StickS3"),
+    # band saddle
+    ("bandH", "22 mm", "rolled band's height, top to bottom, as worn"),
+    ("bandT", "12 mm", "rolled band's thickness, out from the head (no more than bandH)"),
+    ("saddleWall", "2.5 mm", "band saddle's hook thickness"),
+    ("saddleDepth", "bandT * 0.85", "how far the hooks reach back towards the head (more = holds tighter)"),
+    ("saddleFloor", "magT + 1.2 mm", "plate thickness under the StickS3"),
     # big cap
     ("capD", "30 mm", "cap diameter"),
     ("capTop", "3 mm", "cap thickness"),
@@ -270,6 +279,24 @@ def round_vertical(comp, body, r):
             if abs(s.x - t.x) < 1e-6 and abs(s.y - t.y) < 1e-6:
                 edges.add(e)
     fillet(comp, edges, r, "corners")
+
+
+def round_along_x(comp, body, r, what, lowest=False):
+    """Round the straight edges that run along X (only the lowest ones if lowest)."""
+    lines = []
+    for e in body.edges:
+        g = e.geometry
+        if isinstance(g, adsk.core.Line3D):
+            s, t = g.startPoint, g.endPoint
+            if abs(s.y - t.y) < 1e-6 and abs(s.z - t.z) < 1e-6:
+                lines.append((s.z, e))
+    if lowest and lines:
+        zmin = min(z for z, _ in lines)
+        lines = [(z, e) for z, e in lines if abs(z - zmin) < 1e-4]
+    edges = adsk.core.ObjectCollection.create()
+    for _, e in lines:
+        edges.add(e)
+    fillet(comp, edges, r, what)
 
 
 def round_top(comp, body, r):
@@ -542,6 +569,21 @@ def buff_clip(comp):
     combine(comp, body, cuts, CUT)
 
 
+def band_saddle(comp):
+    """The StickS3 tray on a saddle for a rolled band: under the plate, a channel the shape of the roll
+    (a rounded slot bandH x bandT, running along the band) with a hook above and below that wrap past
+    the roll's middle, so it snaps on. The StickS3 lies along the band, screen out."""
+    body = box(comp, "trayL", "trayW", "saddleFloor", r="edgeR")
+    joins, cuts = stick_flat(comp, "0 mm", "saddleFloor")
+    joins.append(box(comp, "trayL", "bandH + 2 * saddleWall", "saddleDepth + 0.5 mm", "-saddleDepth", r="edgeR"))
+    combine(comp, body, joins, JOIN)
+    channel = box(comp, "trayL + 2 mm", "bandH", "bandT", "-bandT")
+    round_along_x(comp, channel, "bandT / 2 - 0.01 mm", "the channel (it's square instead)")
+    cuts.append(channel)
+    combine(comp, body, cuts, CUT)
+    round_along_x(comp, body, "0.8 mm", "the hook tips", lowest=True)
+
+
 def run(context):
     global design, progress, log, part, started, count
     warnings.clear()
@@ -555,6 +597,7 @@ def run(context):
             ("Key base", key_base),
             ("Big cap", big_cap),
             ("Buff clip", buff_clip),
+            ("Band saddle", band_saddle),
         ]
         menu = "\n".join(f"{i + 1}  {n}" for i, (n, _) in enumerate(steps))
         r = ui.inputBox("Which holders? all, or numbers such as 1 3 5\n\n" + menu, "XPlus holders", "all")
