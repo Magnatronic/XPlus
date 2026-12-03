@@ -23,7 +23,7 @@ Every sensor sends the same `XPlusLink` packets, so any sensor works with any re
 | `firmware/CardputerDongle` | Cardputer ADV receiver: an Xbox gamepad for the XAC, or a PC mouse (M); status screen, staff keys |
 | `firmware/WatchSensor` | Waveshare ESP32-S3-Touch-AMOLED-2.06 watch as a steering sensor (also sends Follow mouse movement); SIMTEST = on-device motion self-test |
 | `firmware/StickSensor` | M5Stack StickS3 as a steering sensor, like the watch with two buttons; a Unit Joystick2 on Grove can steer, a Unit Key is a button |
-| `hardware/fusion/XPlusHolders` | 3D-printed holders, a parametric Fusion 360 script (Scripts and Add-Ins → + → this folder → Run; then Change Parameters): StickS3 strap and headband plates, a hand grip for a unit, a desk base and a big cap for the Key |
+| `hardware/fusion/XPlusHolders` | 3D-printed holders, a parametric Fusion 360 script (Scripts and Add-Ins → + → this folder → Run; then Change Parameters): StickS3 strap and headband plates, a hand grip for a unit, a remote (StickS3 and Key end to end), a desk base and a big cap for the Key |
 | `web/index.html` | Practice page: seven games, a steering check, CSV results. Open it in Chrome or Edge |
 | `web/help.html` | Help for staff: start a session, something's wrong, a printable key card, then more detail and set-up (collapsed) |
 | `tools/xp.ps1` | Set up, build, flash, monitor |

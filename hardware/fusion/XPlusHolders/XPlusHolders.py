@@ -8,6 +8,7 @@ Holders (print in PLA or PETG, 0.2 mm layers, no supports):
   Strap plate    StickS3 on a wrist, arm or leg; a 25 mm hook-and-loop strap goes under it
   Head plate     StickS3 on a 40 mm elastic headband
   Grip           a handle: Joystick2 or Unit Key on top for the thumb, the StickS3 on its back
+  Remote         held like a remote: the StickS3 and the Key (or Joystick2) end to end, thumb on the unit
   Key base       Unit Key on the desk as a switch
   Big cap        a 30 mm cap for the Unit Key (standard cross stem); print it top face down
 
@@ -55,6 +56,8 @@ PARAMS = [
     ("fingerR", "8 mm", "finger groove radius"),
     ("fingerZ", "22 mm", "lowest finger groove"),
     ("fingerPitch", "20 mm", "finger groove spacing"),
+    # remote
+    ("remL", "trayL + topL + 2 mm", "remote length: StickS3 and unit end to end"),
     # key base
     ("keyBaseL", "80 mm", "desk base length"),
     ("keyBaseW", "64 mm", "desk base width"),
@@ -236,6 +239,22 @@ def grip(comp):
     combine(comp, body, [mag, groove] + fingers, CUT)
 
 
+def remote(comp):
+    """Held in the hand like a remote: the StickS3 and a unit (the Key under the thumb) end to end on
+    one plate, their facing ends open for the cable."""
+    body = box(comp, "remL", "topW", "floorT")
+    xs, xu = "-(remL / 2) + trayL / 2", "remL / 2 - topL / 2"
+    combine(comp, body, [box(comp, "trayL", "trayW", "floorT + lip", x=xs),
+                         box(comp, "topL", "topW", "floorT + unitLip", x=xu)], JOIN)
+    combine(comp, body, [
+        box(comp, "stickL + 2 * fit", "stickW + 2 * fit", "lip + 1 mm", "floorT", x=xs),
+        box(comp, "trayL + 2 mm", "stickW + 2 * fit - 6 mm", "lip + 1 mm", "floorT", x=xs),
+        box(comp, "unitL + 2 * fit", "unitW + 2 * fit", "unitLip + 1 mm", "floorT", x=xu),
+        box(comp, "2 * wall + 2 mm", "unitW + 2 * fit - 6 mm", "unitLip + 1 mm", "floorT", x="remL / 2 - topL"),
+        cyl(comp, "magD", "magT + 1 mm", "floorT - magT", x=xs),
+    ], CUT)
+
+
 def key_base(comp):
     body = box(comp, "keyBaseL", "keyBaseW", "keyBaseT")
     combine(comp, body, [box(comp, "topL", "topW", "keyBaseT + unitLip")], JOIN)
@@ -272,6 +291,7 @@ def run(context):
             ("Strap plate", lambda c: plate(c, "strapW", "strapT", "strapSide", "strapUnder")),
             ("Head plate", lambda c: plate(c, "headW", "headT", "headSide", "headUnder")),
             ("Grip", grip),
+            ("Remote", remote),
             ("Key base", key_base),
             ("Big cap", big_cap),
         ]
