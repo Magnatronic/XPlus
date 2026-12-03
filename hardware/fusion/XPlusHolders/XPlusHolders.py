@@ -53,6 +53,7 @@ PARAMS = [
     ("gripD", "32 mm", "handle diameter"),
     ("gripH", "95 mm", "handle height"),
     ("gripStickZ", "12 mm", "StickS3 tray's lower end, up the back"),
+    ("gripBack", "gripD / 2 + 1 mm", "StickS3 pad's flat face, behind the handle's axis"),
     ("fingerR", "8 mm", "finger groove radius"),
     ("fingerZ", "22 mm", "lowest finger groove"),
     ("fingerPitch", "20 mm", "finger groove spacing"),
@@ -212,26 +213,28 @@ def plate(comp, slotW, slotT, side, under):
 
 def grip(comp):
     body = cyl(comp, "gripD", "gripH")
-    # flat back (towards -Y) for the StickS3
-    combine(comp, body, [box(comp, "gripD + 2 mm", "gripD", "gripH + 2 mm", "-1 mm", y="-(gripD - 2 mm)")], CUT)
     # neck and unit tray on top
     combine(comp, body, [box(comp, "topL", "topW", "16 mm + unitLip", "gripH - 12 mm")], JOIN)
     combine(comp, body, [
         box(comp, "unitL + 2 * fit", "unitW + 2 * fit", "unitLip + 1 mm", "gripH + 4 mm"),
         box(comp, "2 * wall + 2 mm", "unitW + 2 * fit - 6 mm", "unitLip + 1 mm", "gripH + 4 mm", x="topL / 2"),
     ], CUT)
-    # StickS3 tray on the flat back: lips `lip` out from the back, screen outwards, ends open
-    back = "-(gripD / 2 - 2 mm) - lip / 2"
-    combine(comp, body, [box(comp, "trayW", "lip", "trayL", "gripStickZ", y=back)], JOIN)
+    # StickS3 on the back (-Y): a pad as wide as its tray, from the handle's middle to a flat face
+    # `gripBack` behind the axis, then lips `lip` out from that face (screen outwards, ends open)
     combine(comp, body, [
-        box(comp, "stickW + 2 * fit", "lip + 1 mm", "stickL + 2 * fit", "gripStickZ + wall", y=back),
-        box(comp, "stickW + 2 * fit - 6 mm", "lip + 1 mm", "trayL + 2 mm", "gripStickZ - 1 mm", y=back),
+        box(comp, "trayW", "gripBack", "trayL", "gripStickZ", y="-gripBack / 2"),
+        box(comp, "trayW", "lip + 1 mm", "trayL", "gripStickZ", y="-(gripBack + lip / 2 - 0.5 mm)"),
+    ], JOIN)
+    out = "-(gripBack + lip / 2 + 0.5 mm)"  # from the face outwards, lip + 1 mm deep
+    combine(comp, body, [
+        box(comp, "stickW + 2 * fit", "lip + 1 mm", "stickL + 2 * fit", "gripStickZ + wall", y=out),
+        box(comp, "stickW + 2 * fit - 6 mm", "lip + 1 mm", "trayL + 2 mm", "gripStickZ - 1 mm", y=out),
     ], CUT)
-    # magnet pocket in the back: a cylinder along Y, centred on the back face
+    # magnet pocket in the pad's face: a cylinder along Y centred on the face, so magT deep
     mag = side_cyl(comp, "magD", "2 * magT", "y")
-    move(comp, mag, "0 mm", "-(gripD / 2 - 2 mm)", "gripStickZ + trayL / 2")
+    move(comp, mag, "0 mm", "-gripBack", "gripStickZ + trayL / 2")
     # cable groove down the side from the unit, and finger grooves on the front
-    groove = box(comp, "6 mm", "6 mm", "60 mm", "gripH - 40 mm", x="topL / 2 - 1 mm")
+    groove = box(comp, "6 mm", "6 mm", "gripH", "gripH / 3", x="gripD / 2 - 1 mm")
     fingers = []
     for i in range(3):
         f = side_cyl(comp, "2 * fingerR", "gripD + 4 mm", "x")
