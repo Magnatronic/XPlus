@@ -35,7 +35,7 @@
 #include <XPlusRadio.h>
 #include <MotionSteer.h>
 #include "ui_types.h"
-#include "simtest.h"
+#include <MotionSimTest.h>
 #include "fonts/FreeSansBold24pt7b.h"
 #include "fonts/FreeSansBold18pt7b.h"
 #include "fonts/FreeSansBold12pt7b.h"

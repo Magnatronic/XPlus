@@ -1,0 +1,2 @@
+# M5Stack StickS3 (no board entry in the ESP32 core): built as an ESP32S3 Dev Module, 8 MB flash, OPI PSRAM.
+default_fqbn: esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB,PSRAM=opi

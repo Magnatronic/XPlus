@@ -20,7 +20,7 @@ $CORE = "esp32:esp32@3.3.12"
 # Pinned library versions. Change one only on purpose, then rebuild and retest everything.
 $LIBS = @("M5Unified@0.3.1", "M5GFX@0.3.1", "M5Cardputer@1.1.1",
           "GFX Library for Arduino@1.7.0", "SensorLib@0.5.2", "XPowersLib@0.3.3")
-$SKETCHES = @("CardputerDongle", "WatchSensor")
+$SKETCHES = @("CardputerDongle", "WatchSensor", "StickSensor")
 
 function Setup {
   & $cli core install $CORE --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json

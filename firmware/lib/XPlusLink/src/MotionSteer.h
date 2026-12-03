@@ -192,6 +192,7 @@ public:
   float rawY() const { return y_; }
   float outX() const { return shape(x_); }
   float outY() const { return shape(y_); }
+  float shaped(float v) const { return shape(v); }  // dead zone, Full steering at and Response on any -1..1 input (e.g. a joystick)
   bool still() const { return stillFor_ > 0.3f; }
   float rateDps() const { return lastRate_; }
   float rangeDeg(Step s) const {
