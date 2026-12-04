@@ -228,6 +228,7 @@ function readInput() {
     else if (pad.axes.length > 9) d = hatX(pad.axes[9]);
     if (d !== 0 && Math.abs(x) < 0.05) { x = d; source = "d-pad"; }
   }
+  if (headLive()) { x = head.x; source = "head"; }
   const k = (input.keyRight ? 1 : 0) - (input.keyLeft ? 1 : 0);
   if (k !== 0) { x = k; source = "keys"; }
   if (input.invert) x = -x;
@@ -272,6 +273,14 @@ addEventListener("keyup", (e) => {
 });
 addEventListener("blur", () => { input.keyLeft = input.keyRight = input.keyUp = input.keyDown = input.keyBtn = false; mouse.down = false; });
 
+// Head tracking (head.html in another tab or its small window) steers while it's sending; it wins over the receiver.
+const head = { x: 0, at: -1e9 };
+if ("BroadcastChannel" in window) new BroadcastChannel("xplus-head").onmessage = (e) => { head.x = clamp(Number(e.data?.x) || 0, -1, 1); head.at = performance.now(); };
+function headLive() { return performance.now() - head.at < 400; }
+let headShown = false;
+function showHeadChip() { const st = $("padStatus"); st.textContent = "Head tracking"; st.className = "chip ok"; }
+setInterval(() => { if (headLive() !== headShown) { headShown = !headShown; if (headShown) showHeadChip(); else refreshPadLists(); } }, 300);
+
 function refreshPadLists() {
   const list = pads();
   const sel = $("padSel");
@@ -292,6 +301,7 @@ function refreshPadLists() {
   const st = $("padStatus");
   st.textContent = pad ? "Steering connected" : "No receiver: plug in, press a key";
   st.className = "chip " + (pad ? "ok" : "none");
+  if (headShown) showHeadChip();
 }
 addEventListener("gamepadconnected", refreshPadLists);
 addEventListener("gamepaddisconnected", refreshPadLists);

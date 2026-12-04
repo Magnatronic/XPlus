@@ -61,6 +61,7 @@
   <div class="row">
     <button id="start" class="main">Start camera</button>
     <select id="cam" aria-label="Camera" hidden></select>
+    <button id="stick">Connect stick</button>
     <span id="state" class="pill b">Off</span>
     <span id="msg" class="status"></span>
   </div>
@@ -70,6 +71,7 @@
       <span id="out">0</span>
       <button id="centre" class="main">Recentre</button>
       <button id="pop">Keep on top</button>
+      <span id="stickState" class="pill b">No stick</span>
     </div>
     <div class="bar" aria-hidden="true"><div class="dz" id="dzL"></div><div class="dz" id="dzR"></div><div class="fill" id="fill"></div><div class="mid"></div></div>
     <div class="nums">
@@ -87,8 +89,12 @@
     <tr><td>Smoothing</td><td><input type="range" id="smooth" min="0" max="9" step="1"> <span class="val" id="smoothV"></span></td></tr>
     <tr><td>Swap left / right</td><td><input type="checkbox" id="swap"></td></tr>
   </table>
-  <p class="note">A test page: it only measures head movement and sends nothing to the receiver. The camera stays on this device.
-    <b>Keep on top</b> opens a small window that stays above other apps, so tracking keeps running behind a full-screen app (Chrome or Edge).</p>
+  <p class="note">The camera stays on this device. <b>Keep on top</b> opens a small window that stays above other apps, so tracking
+    keeps running behind a full-screen app (Chrome or Edge).<br>
+    <b>To steer the receiver:</b> plug a StickS3 (firmware 1.2.0 or later) into this device and <b>Connect stick</b>; it sends the
+    steering by radio like a worn sensor. If the receiver follows another sensor, switch that one off or press Pair on the stick.
+    B on the stick recentres. Steering centres if this page stops.<br>
+    <b>Play and Check steering</b> (open in another tab) steer with the head while this page is tracking.</p>
 </main>
 
 <script type="module">
@@ -140,7 +146,8 @@ function angles(m) {
 
 let centre = null;          // angle captured by Recentre (or the first face seen)
 let lastAngle = null, out = 0;
-$('centre').onclick = () => { if (lastAngle != null) centre = lastAngle; };
+const recentre = () => { if (lastAngle != null) centre = lastAngle; };
+$('centre').onclick = recentre;
 
 function steer(a) {
   if (centre == null) centre = a;
@@ -196,6 +203,7 @@ async function openCam() {
   video.srcObject = stream;
   await video.play();
   stream.getVideoTracks()[0].onended = () => setState('Camera lost', 'r', 'Press Start camera again.');
+  lastVT = -1;
 }
 
 $('start').onclick = async () => {
@@ -213,19 +221,100 @@ $('start').onclick = async () => {
   $('start').disabled = false;
 };
 
+// ---- out to the other XPlus pages (Play, Check steering): they steer with this while it's fresh ----
+const bc = 'BroadcastChannel' in window ? new BroadcastChannel('xplus-head') : null;
+
+// ---- out to a StickS3 on USB (Web Serial): "CAM <x>" ~30 a second; the stick sends it by radio ----
+let port = null, writer = null, stickOk = false, lastSend = 0;
+const enc = new TextEncoder();
+const isEsp = p => p.getInfo().usbVendorId === 0x303a;   // Espressif: the StickS3's own USB
+function stickState(t, c) { const s = $('stickState'); s.textContent = t; s.className = 'pill ' + c; }
+function sendStick(line) {
+  if (!writer) return;
+  writer.write(enc.encode(line + '\n')).catch(() => closeStick(false));
+}
+async function openStick(p) {
+  if (port || openStick.busy) return;
+  openStick.busy = true;
+  try { await p.open({ baudRate: 115200 }); }
+  catch (e) { stickState('Stick busy', 'a'); $('msg').textContent = 'The stick is open in another program: close it and Connect again.'; return; }
+  finally { openStick.busy = false; }
+  try { await p.setSignals({ dataTerminalReady: true, requestToSend: false }); } catch {}   // never the reset pattern
+  port = p; writer = p.writable.getWriter(); stickOk = false;
+  stickState('Stick…', 'b'); $('stick').textContent = 'Disconnect stick';
+  p._done = readStick(p);
+  p._done.then(() => closeStick(false));   // cable out or the stick restarted
+  sendStick('INFO');
+}
+async function readStick(p) {
+  const dec = new TextDecoder(); let buf = '';
+  const reader = p._reader = p.readable.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) onStickLine(buf.slice(0, i).trim());
+      if (buf.length > 4000) buf = '';
+    }
+  } catch {}
+  try { reader.releaseLock(); } catch {}
+}
+function onStickLine(line) {
+  if (line === '@CENTRE') { recentre(); return; }   // B on the stick
+  if (!line.startsWith('@INFO ')) return;
+  let j; try { j = JSON.parse(line.slice(6)); } catch { return; }
+  if (j.sensor !== 'sticks3') { stickOk = false; stickState('Not a StickS3', 'r'); return; }
+  if (!('cam' in j)) { stickOk = false; stickState('Stick needs 1.2.0', 'r'); return; }
+  stickOk = true;
+  stickState(!j.paired ? 'Stick not paired' : !j.link ? 'Stick: no receiver' : j.paused ? 'Stick paused' : 'Stick sending',
+    j.paired && j.link && !j.paused ? 'g' : 'a');
+}
+async function closeStick(off) {
+  const p = port; if (!p) return;
+  port = null; stickOk = false;
+  if (off) { try { await writer.write(enc.encode('CAM OFF\n')); } catch {} }
+  try { writer.releaseLock(); } catch {}
+  writer = null;
+  try { await p._reader?.cancel(); } catch {}
+  await p._done;
+  try { await p.close(); } catch {}
+  stickState('No stick', 'b'); $('stick').textContent = 'Connect stick';
+}
+setInterval(() => { if (port) sendStick('INFO'); }, 2000);   // keeps the link state fresh
+if ('serial' in navigator) {
+  $('stick').onclick = async () => {
+    if (port) { await closeStick(true); return; }
+    try { await openStick(await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] })); } catch {}   // cancelled
+  };
+  navigator.serial.addEventListener('connect', e => { if (isEsp(e.target)) openStick(e.target); });   // plugged back in
+  navigator.serial.getPorts().then(ps => { const p = ps.find(isEsp); if (p) openStick(p); });       // allowed before
+} else {
+  $('stick').onclick = () => { $('msg').textContent = 'Connecting a stick needs Chrome or Edge on a computer.'; };
+}
+
 // ---- the loop: runs on the pop-out window's clock when it's open, so a hidden tab doesn't stall it ----
 let pipWin = null, lastVT = -1, frames = 0, fpsT = performance.now(), noFace = 0;
+function sendOut(now) {
+  bc?.postMessage({ x: out });
+  if (stickOk && now - lastSend >= 30) { lastSend = now; sendStick('CAM ' + out.toFixed(3)); }
+}
 function tick() {
   (pipWin || window).requestAnimationFrame(tick);
   const now = performance.now();
   if (now - fpsT >= 1000) { $('fps').textContent = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; }
-  if (!landmarker || video.readyState < 2 || video.currentTime === lastVT) return;
-  lastVT = video.currentTime;
+  if (!landmarker || video.readyState < 2) return;
+  if (stream?.getVideoTracks()[0]?.readyState !== 'live') return;   // camera gone: send nothing, so the stick centres
+  // a new camera frame? (a live stream's currentTime keeps moving even without one)
+  const vt = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality().totalVideoFrames : video.currentTime;
+  if (vt === lastVT) return;
+  lastVT = vt;
   frames++;
   const r = landmarker.detectForVideo(video, now);
   const m = r.facialTransformationMatrixes?.[0]?.data;
   if (!m) {
     if (++noFace > 5) { setState('No face', 'a', ''); out += 0.3 * (0 - out); draw(null, out); }  // lost face eases to centre
+    sendOut(now);
     return;
   }
   noFace = 0;
@@ -233,6 +322,7 @@ function tick() {
   lastAngle = a[S.mode];
   setState('Tracking', 'g', '');
   draw(a, steer(lastAngle));
+  sendOut(now);
 }
 
 // ---- Keep on top: Document Picture-in-Picture ----

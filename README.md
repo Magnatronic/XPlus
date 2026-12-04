@@ -73,6 +73,13 @@ moving side to side, the sensor fixed beside it; calibrate: still, left and hold
 goes on the Hat header (GND pin 1, 5V pin 15, key G5 pin 2, light G6 pin 6), not a Grove hub (the Key would block the
 I2C). Serial `TOF` shows its readings. To flash it the first time (or if
 an upload can't find it), hold its power button while plugging in USB, flash, then switch it off and on.
+
+**Head camera (`web/head.html`, a test):** MediaPipe Face Landmarker tracks head turn or tilt through the device's
+camera. *Connect stick* (Web Serial) sends `CAM <x>` about 30 times a second to a StickS3 (1.2.0+) on USB, which
+steers with it instead of its own movement and sends it by radio like any sensor; it centres if nothing arrives
+for 0.4 s, B prints `@CENTRE` (the page recentres), `CAM OFF` or a restart ends it. The page also broadcasts on
+`BroadcastChannel("xplus-head")`, so the practice page steers with the head while it's tracking. *Keep on top*
+(Document Picture-in-Picture) keeps tracking running when the page is hidden.
 The Cardputer shows **Live** when packets arrive.
 
 **The watch:** choose *Worn on* (wrist or arm, head, leg or foot, body, held in hand) and *Directions* (left/right or 4),

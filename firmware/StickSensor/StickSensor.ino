@@ -22,7 +22,13 @@
 //                               Steadiness smooths it; dead zone, Response and Full steering at apply.
 //   With the Joystick2 or the ToF4M, a Key can't share Grove (through a hub its key and light pins are
 //   the I2C wires). Wire it to the Hat header: GND pin 1, 5V pin 15, key G5 (pin 2), light G6 (pin 6).
-// Serial (115200): INFO (JSON), CAL, ZERO, PAIR, FORGET, PAUSE 1|0, STREAM 1|0, IMU, JOY, TOF, SIMTEST
+// Camera bridge (web/head.html): plugged into the device running the head-tracking page, the stick
+//   steers with what the page sends ("CAM <x>", x -1..1, about 30 a second) instead of its own movement,
+//   like any other sensor to the receiver. Steering centres if nothing arrives for 0.4 s (page closed,
+//   cable out, tab stalled). B tells the page to recentre (it prints @CENTRE). "CAM OFF" or a restart
+//   goes back to normal steering.
+// Serial (115200): INFO (JSON), CAL, ZERO, PAIR, FORGET, PAUSE 1|0, STREAM 1|0, IMU, JOY, TOF, SIMTEST,
+//   CAM <x> | CAM OFF
 //
 // Build: tools/xp.ps1 build StickSensor (sketch.yaml has the board settings).
 
@@ -39,7 +45,7 @@
 
 using namespace xlink;
 
-static const char* FW_VERSION = "1.1.0";
+static const char* FW_VERSION = "1.2.0";
 
 SensorLink radio;
 MotionSteer steer;
@@ -225,8 +231,15 @@ int rows[N_SETTINGS + 3], nRows = 0;
 bool fourWay() { return SETTINGS[S_DIRS].idx == 1; }
 bool joystickSteers() { return grove == GROVE_JOY && SETTINGS[S_INPUT].idx == 1; }
 bool tofSteers() { return grove == GROVE_TOF && SETTINGS[S_INPUT].idx == 1; }
-bool unitSteers() { return joystickSteers() || tofSteers(); }
-const char* inputName() { return joystickSteers() ? "joystick" : tofSteers() ? "distance" : "motion"; }
+// Camera bridge: set by "CAM <x>" over serial
+volatile bool camOn = false;
+volatile float camXin = 0;
+volatile uint32_t camAt = 0;
+static const uint32_t CAM_STALE_MS = 400;
+bool camFresh() { return camOn && millis() - camAt < CAM_STALE_MS; }
+float camX() { return camFresh() ? camXin : 0; }
+bool unitSteers() { return camOn || joystickSteers() || tofSteers(); }
+const char* inputName() { return camOn ? "camera" : joystickSteers() ? "joystick" : tofSteers() ? "distance" : "motion"; }
 uint8_t frontButton() { return SETTINGS[S_FRONT].idx; }  // 0 = pause / go
 uint8_t unitButton() { return SETTINGS[S_UNIT].idx; }    // 0 = off
 
@@ -287,9 +300,9 @@ uint32_t resultUntil = 0, noteUntil = 0;
 String noteText;
 void note(const String& s) { noteText = s; noteUntil = millis() + 1800; }
 
-bool steeringReady() { return joystickSteers() || (tofSteers() ? tofCal.valid : steer.cal.valid); }
-float outX() { return joystickSteers() ? steer.shaped(joyX) : tofSteers() ? steer.shaped(tofX()) : steer.outX(); }
-float outY() { return joystickSteers() ? steer.shaped(joyY) : tofSteers() ? 0 : steer.outY(); }
+bool steeringReady() { return camOn || joystickSteers() || (tofSteers() ? tofCal.valid : steer.cal.valid); }
+float outX() { return camOn ? camX() : joystickSteers() ? steer.shaped(joyX) : tofSteers() ? steer.shaped(tofX()) : steer.outX(); }
+float outY() { return camOn ? 0 : joystickSteers() ? steer.shaped(joyY) : tofSteers() ? 0 : steer.outY(); }
 
 // ---- Distance calibration: keep still (the middle), move left and hold, move right and hold ----
 enum TofStep : uint8_t { TC_OFF, TC_REST, TC_LEFT, TC_RIGHT };
@@ -363,6 +376,8 @@ void drawMain() {
     }
   }
   if ((int32_t)(noteUntil - millis()) > 0) footer(noteText, C_ACCENT);
+  else if (camOn && !camFresh()) footer("Camera: nothing from the page", C_AMBER);
+  else if (camOn) footer(frontButton() ? "Camera  B recentre" : "Camera  A pause  B recentre");
   else if (tofSteers() && !tofFresh()) footer("Distance: nothing seen", C_AMBER);
   else if (wornMoved) footer("Worn differently: calibrate?", C_AMBER);
   else footer(String(joystickSteers() ? "Joystick  " : tofSteers() ? "Distance  " : "") + (frontButton() ? "B centre  hold B settings" : "A pause  B centre"));
@@ -515,12 +530,14 @@ void tofCalStep() {
 }
 
 void startCal() {
+  if (camOn) { note("Camera steers"); scr = SCR_MAIN; return; }
   if (joystickSteers()) { joyCentreNext = true; note("Joystick centred"); scr = SCR_MAIN; return; }
   if (tofSteers()) { startTofCal(); return; }
   steer.startCal(fourWay());
   scr = SCR_CAL;
 }
 void centre() {
+  if (camOn) { Serial.println("@CENTRE"); note("Recentred"); return; }  // the page holds the centre
   if (joystickSteers()) joyCentreNext = true;
   else if (tofSteers()) {  // shift the learnt middle and both ends to here
     if (tofCal.valid && tofFresh()) {
@@ -626,7 +643,7 @@ void sensorTask(void*) {
         p.lx = clampAxis(jx);
         if (fourWay()) p.ly = clampAxis(jy); else jy = 0;
       }
-      streamRawX = joystickSteers() ? joyX : tofSteers() ? tofX() : steer.rawX();
+      streamRawX = camOn ? camX() : joystickSteers() ? joyX : tofSteers() ? tofX() : steer.rawX();
       streamOutX = outX();
       streamOutY = outY();
     }
@@ -663,10 +680,23 @@ void sensorTask(void*) {
 
 // ============================== serial ==============================
 uint32_t sensorHz = 0;
+void handleCommand(String cmd);
 void handleSerial() {
-  if (!Serial.available()) return;
-  String cmd = Serial.readStringUntil('\n');
-  cmd.trim();
+  for (int n = 0; n < 16 && Serial.available(); n++) {  // the camera page sends ~30 lines a second: keep up
+    String cmd = Serial.readStringUntil('\n');
+    cmd.trim();
+    if (cmd.length()) handleCommand(cmd);
+  }
+}
+void handleCommand(String cmd) {
+  if (cmd.startsWith("CAM ")) {
+    if (cmd == "CAM OFF") { camOn = false; note("Camera off"); Serial.println("@OK"); return; }
+    const float x = cmd.substring(4).toFloat();
+    camXin = isfinite(x) ? constrain(x, -1.0f, 1.0f) : 0.0f;
+    camAt = millis();
+    if (!camOn) { camOn = true; note("Camera steering"); Serial.println("@OK"); }
+    return;
+  }
   if (cmd == "INFO") {
     Serial.printf("@INFO {\"sensor\":\"sticks3\",\"fw\":\"%s\",\"mac\":\"%s\",\"peer\":\"%s\",\"paired\":%s,\"pairing\":%s,"
                   "\"link\":%s,\"radio\":%s,\"imu\":%s,\"grove\":\"%s\",\"input\":\"%s\",\"battery\":%d,\"charging\":%s,"
@@ -674,7 +704,8 @@ void handleSerial() {
                   "\"rangeL\":%.1f,\"rangeR\":%.1f,\"rangeU\":%.1f,\"rangeD\":%.1f,\"worn\":\"%s\",\"dirs\":\"%s\",\"steady\":\"%s\","
                   "\"dead\":%.2f,\"curve\":%.1f,\"full\":%.2f,\"front\":\"%s\",\"unit\":\"%s\",\"unitPressed\":%s,"
                   "\"sensorHz\":%lu,\"wornDeg\":%.1f,\"wornMoved\":%s,"
-                  "\"tofMm\":%.0f,\"tofRaw\":%u,\"tofStatus\":%u,\"tofSeen\":%s,\"tofCal\":[%d,%.0f,%.0f,%.0f]}\n",
+                  "\"tofMm\":%.0f,\"tofRaw\":%u,\"tofStatus\":%u,\"tofSeen\":%s,\"tofCal\":[%d,%.0f,%.0f,%.0f],"
+                  "\"cam\":%s,\"camFresh\":%s,\"camX\":%.3f}\n",
                   FW_VERSION, ownMac().c_str(), radio.peerText().c_str(), radio.paired() ? "true" : "false",
                   radio.pairing() ? "true" : "false", radio.linkOk() ? "true" : "false", radio.radioOk() ? "true" : "false",
                   imuOk ? "true" : "false", grove == GROVE_JOY ? "joystick" : grove == GROVE_TOF ? "tof" : "key", inputName(),
@@ -686,7 +717,8 @@ void handleSerial() {
                   FRONT[frontButton()].name, UNITBTN[unitButton()].name, unitPressed ? "true" : "false",
                   (unsigned long)sensorHz, wornDeg, wornMoved ? "true" : "false",
                   (float)tofMm, (unsigned)tofRaw, (unsigned)tofStatus, tofFresh() ? "true" : "false",
-                  tofCal.valid, tofCal.mid, tofCal.left, tofCal.right);
+                  tofCal.valid, tofCal.mid, tofCal.left, tofCal.right,
+                  camOn ? "true" : "false", camFresh() ? "true" : "false", (float)camXin);
   } else if (cmd == "IMU") {
     const auto d = M5.Imu.getImuData();
     Serial.printf("@IMU ok=%d a=%.3f %.3f %.3f g=%.2f %.2f %.2f dps\n", imuOk, d.accel.x, d.accel.y, d.accel.z, d.gyro.x, d.gyro.y, d.gyro.z);
@@ -729,6 +761,7 @@ void setup() {
   cfg.internal_mic = false;
   M5.begin(cfg);
   Serial.begin(115200);
+  Serial.setTimeout(20);  // a part line mustn't hold up the loop
   M5.Display.setRotation(1);  // landscape, buttons on the right
   M5.Display.setBrightness(120);
   canvasOk = canvas.createSprite(M5.Display.width(), M5.Display.height()) != nullptr;
